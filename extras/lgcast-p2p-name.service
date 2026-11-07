@@ -1,0 +1,11 @@
+[Unit]
+Description=Wi-Fi Direct device name for Miracast (LG Cast)
+After=wpa_supplicant.service NetworkManager.service
+PartOf=wpa_supplicant.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/lgcast-p2p-name "PC (LG Cast)"
+
+[Install]
+WantedBy=wpa_supplicant.service

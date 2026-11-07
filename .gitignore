@@ -1,0 +1,29 @@
+# test media (copyrighted music, photos, films) – never published
+/assets-test/
+
+# build output and packages
+/build/
+/build-*/
+/dist/
+*.o
+*.obj
+*.user
+__pycache__/
+.cache/
+
+# secrets – passwords, keys, certificates, tokens
+sudo.txt
+*.key
+*.pem
+*.pfx
+*.p12
+*.crt
+*.cer
+*.token
+.env
+.env.*
+
+# internal notes – stay local
+/CLAUDE.md
+/TODO.md
+/docs/

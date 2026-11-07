@@ -1,0 +1,22 @@
+#!/bin/sh
+# Gives this PC a Wi-Fi Direct device name (shown by Miracast TVs instead of "[No Name]").
+# NetworkManager doesn't set one; wpa_supplicant only accepts it from root over D-Bus.
+# Usage: lgcast-p2p-name ["Name"]   – run by lgcast-p2p-name.service whenever wpa_supplicant starts
+NAME="${1:-PC (LG Cast)}"
+i=0
+while [ $i -lt 40 ]; do
+    for dev in /sys/class/net/*; do
+        [ -d "$dev/wireless" ] || continue
+        IF=$(basename "$dev")
+        P=$(busctl call fi.w1.wpa_supplicant1 /fi/w1/wpa_supplicant1 fi.w1.wpa_supplicant1 GetInterface s "$IF" 2>/dev/null | awk '{print $2}' | tr -d '"')
+        if [ -n "$P" ] && busctl set-property fi.w1.wpa_supplicant1 "$P" fi.w1.wpa_supplicant1.Interface.P2PDevice \
+               P2PDeviceConfig 'a{sv}' 1 DeviceName s "$NAME" 2>/dev/null; then
+            echo "Wi-Fi-Direct-Name von $IF: $NAME"
+            exit 0
+        fi
+    done
+    i=$((i + 1))
+    sleep 3   # NetworkManager registers the interface a moment after wpa_supplicant starts
+done
+echo "keine WLAN-Schnittstelle bei wpa_supplicant gefunden" >&2
+exit 1
