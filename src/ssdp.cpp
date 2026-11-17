@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 Patrick Baumgartner
 #include "ssdp.hpp"
+#include "i18n.hpp"
 #include "net.hpp"
 #include "util.hpp"
 
@@ -20,7 +21,7 @@ std::optional<DeviceInfo> load_device(const std::string& location, int timeout_m
     DeviceInfo d;
     d.location = location;
     if (auto u = parse_url(location)) d.ip = u->host;
-    d.friendly_name = xml_unescape(trim(xml_tag(xml, "friendlyName").value_or("Unbekanntes Gerät")));
+    d.friendly_name = xml_unescape(trim(xml_tag(xml, "friendlyName").value_or(i18n::tr("core.ssdp.unknown_device"))));
     d.model = xml_unescape(trim(xml_tag(xml, "modelDescription").value_or("")));
     std::string base = trim(xml_tag(xml, "URLBase").value_or(""));
     if (base.empty()) base = location;
@@ -111,17 +112,17 @@ std::vector<DeviceInfo> discover(int timeout_ms) {
 ProbeResult probe_device(const std::string& address, int timeout_ms) {
     ProbeResult r;
     std::string a = trim(address);
-    if (a.empty()) { r.error = "Keine Adresse angegeben"; return r; }
-    if (starts_with(lower(a), "https://")) { r.error = "DLNA-Geräte sprechen kein https – bitte die IP-Adresse angeben"; return r; }
+    if (a.empty()) { r.error = i18n::tr("core.ssdp.no_address"); return r; }
+    if (starts_with(lower(a), "https://")) { r.error = i18n::tr("core.ssdp.no_https"); return r; }
     if (starts_with(lower(a), "http://")) {
-        if (!(r.device = load_device(a))) r.error = "Unter " + a + " antwortet kein DLNA-Abspielgerät";
+        if (!(r.device = load_device(a))) r.error = i18n::fmt("core.ssdp.no_renderer_at", {a});
         return r;
     }
     // "host:port" (but not an IPv6 literal) → description at that port
     std::string host = a;
     int port = 0;
     if (a.front() == '[' || std::count(a.begin(), a.end(), ':') > 1) {
-        r.error = "IPv6-Adressen gehen nicht – DLNA-Fernseher arbeiten nur mit IPv4 (z. B. 192.168.1.20)";
+        r.error = i18n::tr("core.ssdp.no_ipv6");
         return r;
     }
     if (size_t c = a.find(':'); c != std::string::npos) {
@@ -131,11 +132,11 @@ ProbeResult probe_device(const std::string& address, int timeout_ms) {
     bool only_v6 = false;
     const std::string ip = resolve_ipv4(host, &only_v6);
     if (ip.empty()) {
-        r.error = only_v6 ? "„" + host + "“ hat nur eine IPv6-Adresse – DLNA-Fernseher brauchen IPv4"
-                          : "Name „" + host + "“ unbekannt – lieber die IP-Adresse angeben";
+        r.error = only_v6 ? i18n::fmt("core.ssdp.only_ipv6", {host})
+                          : i18n::fmt("core.ssdp.unknown_name", {host});
         return r;
     }
-    if (local_ip_for(ip).empty()) { r.error = "Keine Netzwerkverbindung zu " + ip + " (keine Route)"; return r; }
+    if (local_ip_for(ip).empty()) { r.error = i18n::fmt("core.ssdp.no_route", {ip}); return r; }
 
     // 1) ask the device directly: UPnP devices also answer an M-SEARCH sent to their own address
     if (int fd = sock_open(AF_INET, SOCK_DGRAM, 0); fd >= 0) {
@@ -164,7 +165,7 @@ ProbeResult probe_device(const std::string& address, int timeout_ms) {
     if (port > 0) {  // usual description paths at that port
         for (const char* path : {"/", "/desc.xml", "/description.xml", "/rootDesc.xml", "/dmr", "/dmr.xml"})
             if ((r.device = load_device("http://" + ip + ":" + std::to_string(port) + path, 1500))) return r;
-        r.error = "Unter " + a + " antwortet kein DLNA-Abspielgerät";
+        r.error = i18n::fmt("core.ssdp.no_renderer_at", {a});
         return r;
     }
     // 2) description URLs of common TVs (for devices that only answer multicast)
@@ -177,8 +178,7 @@ ProbeResult probe_device(const std::string& address, int timeout_ms) {
     for (const char* k : kKnown)
         if ((r.device = load_device("http://" + ip + k, 900))) return r;
 
-    r.error = "Unter " + ip + " antwortet kein DLNA-Abspielgerät – ist der Fernseher an, die Adresse richtig und "
-              "DLNA/„Medien teilen“ am Fernseher eingeschaltet?";
+    r.error = i18n::fmt("core.ssdp.no_renderer_hint", {ip});
     return r;
 }
 

@@ -190,6 +190,14 @@ std::string cache_dir() {
     return d;
 }
 std::string config_dir() { return ensure_dir("APPDATA", "LOCALAPPDATA"); }
+std::string tools_dir() {
+    std::string base;
+    if (const char* e = std::getenv("LOCALAPPDATA"); e && *e) base = e;
+    else if (const char* e2 = std::getenv("APPDATA"); e2 && *e2) base = e2;
+    else base = ".";
+    for (auto& c : base) if (c == '\\') c = '/';
+    return base + "/lgcast/ffmpeg/bin";
+}
 #else
 static std::string ensure_dir(const std::string& env, const std::string& fallback_rel) {
     std::string base;
@@ -203,6 +211,57 @@ static std::string ensure_dir(const std::string& env, const std::string& fallbac
 
 std::string cache_dir() { return ensure_dir("XDG_CACHE_HOME", ".cache"); }
 std::string config_dir() { return ensure_dir("XDG_CONFIG_HOME", ".config"); }
+std::string tools_dir() {
+    const char* x = std::getenv("XDG_DATA_HOME");
+    const std::string base = x && *x ? std::string(x) : std::string(std::getenv("HOME") ? std::getenv("HOME") : "/tmp") + "/.local/share";
+    return base + "/lgcast/ffmpeg/bin";
+}
 #endif
+
+std::vector<uint32_t> utf8_codepoints(const std::string& s) {
+    std::vector<uint32_t> out;
+    for (size_t i = 0; i < s.size();) {
+        const unsigned char c = (unsigned char)s[i];
+        int n = c < 0x80 ? 0 : (c >> 5) == 6 ? 1 : (c >> 4) == 14 ? 2 : (c >> 3) == 30 ? 3 : -1;
+        if (n < 0 || i + size_t(n) >= s.size() + (n == 0 ? 1 : 0)) { ++i; continue; }
+        uint32_t cp = n == 0 ? c : n == 1 ? (c & 0x1F) : n == 2 ? (c & 0x0F) : (c & 0x07);
+        bool ok = true;
+        for (int k = 1; k <= n; ++k) {
+            const unsigned char d = (unsigned char)s[i + size_t(k)];
+            if ((d >> 6) != 2) { ok = false; break; }
+            cp = (cp << 6) | (d & 0x3F);
+        }
+        if (ok) out.push_back(cp);
+        i += ok ? size_t(n) + 1 : 1;
+    }
+    return out;
+}
+
+bool use_tools_dir() {
+    const std::string dir = tools_dir();
+#ifdef _WIN32
+    const std::string exe = dir + "/ffmpeg.exe";
+    const char sep = ';';
+#else
+    const std::string exe = dir + "/ffmpeg";
+    const char sep = ':';
+#endif
+    if (FILE* f = std::fopen(exe.c_str(), "rb")) std::fclose(f);
+    else return false;
+    const char* p = std::getenv("PATH");
+    std::string cur = p ? p : "";
+#ifdef _WIN32
+    std::string native = dir;
+    for (auto& c : native) if (c == '/') c = '\\';
+    if (cur.find(native) != std::string::npos) return false;
+    const std::string nv = native + sep + cur;
+    _putenv_s("PATH", nv.c_str());
+#else
+    if (cur.find(dir) != std::string::npos) return false;
+    const std::string nv = dir + sep + cur;
+    ::setenv("PATH", nv.c_str(), 1);
+#endif
+    return true;
+}
 
 }  // namespace lgcast

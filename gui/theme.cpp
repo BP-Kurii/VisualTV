@@ -2,6 +2,7 @@
 // Copyright 2026 Patrick Baumgartner
 #include "theme.hpp"
 
+#include "i18n_qt.hpp"
 #include "plugins.hpp"
 
 static QString rgba(const QColor& c) {
@@ -17,19 +18,19 @@ ThemeManager::ThemeManager() { build(); }
 
 void ThemeManager::build() {
     themes_ = {
-        {"neon", "Neon-Kino", QColor("#16052a"), QColor("#04060f"), QColor("#ff2bd6"), QColor("#00e5ff"),
+        {"neon", T("theme.neon.name"), QColor("#16052a"), QColor("#04060f"), QColor("#ff2bd6"), QColor("#00e5ff"),
          QColor(255, 255, 255, 18), QColor(255, 255, 255, 34), QColor("#ff2bd6"), QColor("#00e5ff"), QColor("#f6eeff"),
          QColor("#a99cc6"), QColor("#1a0b2e"), true},
-        {"vhs", "Retro-VHS", QColor("#2d1236"), QColor("#110818"), QColor("#ff7a18"), QColor("#ffd23f"),
+        {"vhs", T("theme.vhs.name"), QColor("#2d1236"), QColor("#110818"), QColor("#ff7a18"), QColor("#ffd23f"),
          QColor(255, 240, 220, 20), QColor(255, 200, 150, 40), QColor("#ff7a18"), QColor("#2ec4b6"), QColor("#fff3e0"),
          QColor("#cfae90"), QColor("#24121c"), true},
-        {"ocean", "Mitternachtsblau", QColor("#0b1d3a"), QColor("#030a17"), QColor("#3a86ff"), QColor("#8338ec"),
+        {"ocean", T("theme.ocean.name"), QColor("#0b1d3a"), QColor("#030a17"), QColor("#3a86ff"), QColor("#8338ec"),
          QColor(200, 220, 255, 18), QColor(160, 200, 255, 38), QColor("#3a86ff"), QColor("#06d6a0"), QColor("#eaf2ff"),
          QColor("#8ea6c8"), QColor("#071428"), true},
-        {"matrix", "Terminal-Grün", QColor("#03140a"), QColor("#000000"), QColor("#00ff66"), QColor("#007a33"),
+        {"matrix", T("theme.matrix.name"), QColor("#03140a"), QColor("#000000"), QColor("#00ff66"), QColor("#007a33"),
          QColor(0, 255, 102, 14), QColor(0, 255, 102, 40), QColor("#00ff66"), QColor("#b6ff00"), QColor("#d7ffe3"),
          QColor("#5fae7c"), QColor("#001a0a"), true},
-        {"popcorn", "Popcorn (hell)", QColor("#fff8e7"), QColor("#ffdca8"), QColor("#ff595e"), QColor("#ffca3a"),
+        {"popcorn", T("theme.popcorn.name"), QColor("#fff8e7"), QColor("#ffdca8"), QColor("#ff595e"), QColor("#ffca3a"),
          QColor(255, 255, 255, 170), QColor(120, 60, 0, 40), QColor("#e63946"), QColor("#f4a261"), QColor("#2b2118"),
          QColor("#7a6650"), QColor("#3a2a1c"), false},
     };
@@ -38,7 +39,7 @@ void ThemeManager::build() {
         const auto* d = static_cast<const LgTheme*>(x->desc);
         const QString id = QStringLiteral("plugin:") + QString::fromStdString(x->key);
         auto c = [](uint32_t argb) { return QColor::fromRgba(argb); };
-        themes_.push_back({id, QString::fromStdString(x->name), c(d->bg_top), c(d->bg_bottom), c(d->blob_a), c(d->blob_b),
+        themes_.push_back({id, T(x->key + ".name", x->name), c(d->bg_top), c(d->bg_bottom), c(d->blob_a), c(d->blob_b),
                            c(d->panel), c(d->panel_border), c(d->accent), c(d->accent2), c(d->text), c(d->text_dim),
                            c(d->screen), d->dark != 0});
     }

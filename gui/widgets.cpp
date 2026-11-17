@@ -2,6 +2,7 @@
 // Copyright 2026 Patrick Baumgartner
 #include "widgets.hpp"
 #include "theme.hpp"
+#include "i18n_qt.hpp"
 
 #include <QDateTime>
 #include <QMimeData>
@@ -384,13 +385,13 @@ void FilmTimeline::paintEvent(QPaintEvent*) {
     p.setFont(fs);
     p.setPen(t.textDim);
     QString right = dur_ > 0 ? QStringLiteral("−%1  /  %2").arg(fmtTime(qMax(0.0, dur_ - qMax(0.0, shown))), fmtTime(dur_))
-                             : idle ? QString() : QStringLiteral("Dauer unbekannt");
+                             : idle ? QString() : T("main.timeline.duration_unknown");
     QRectF rightBox(s.right() - 260, 0, 258, s.top() - 8);
     p.drawText(rightBox, Qt::AlignRight | Qt::AlignBottom, right);
 
     if (live_) {  // pulsing LIVE badge
         qreal a = 0.55 + 0.45 * qSin(tick_ * 0.18);
-        QString txt = QStringLiteral("● LIVE-ENCODING");
+        QString txt = T("main.timeline.live_badge");
         QFont fb = font(); fb.setBold(true); fb.setPointSizeF(fb.pointSizeF() * 0.8);
         p.setFont(fb);
         QFontMetricsF fm(fb);
@@ -547,7 +548,7 @@ void FilmTimeline::leaveEvent(QEvent*) {
 VolumeDial::VolumeDial(QWidget* parent) : QWidget(parent) {
     setFixedSize(sizeHint());
     setCursor(Qt::SizeVerCursor);
-    setToolTip(QStringLiteral("Lautstärke – ziehen oder scrollen, Doppelklick = stumm"));
+    setToolTip(T("main.volume.tip"));
     commit_.setSingleShot(true);
     commit_.setInterval(220);
     connect(&commit_, &QTimer::timeout, this, [this] { emit volumeRequested(volume_); });
@@ -739,9 +740,9 @@ void TvScreen::paintEvent(QPaintEvent*) {
         p.setOpacity(state_ == State::Offline ? 0.22 : 0.12);
         p.drawImage(screen, noise_);
         p.setOpacity(1);
-        QString msg = state_ == State::Offline ? QStringLiteral("KEIN SIGNAL")
-                     : state_ == State::Loading ? QStringLiteral("LADE …")
-                                                : QStringLiteral("BEREIT");
+        QString msg = state_ == State::Offline ? T("main.screen.no_signal")
+                     : state_ == State::Loading ? T("main.screen.loading")
+                                                : T("main.screen.ready");
         QFont f = font(); f.setBold(true); f.setPointSizeF(qMax(10.0, screen.height() / 9)); f.setLetterSpacing(QFont::AbsoluteSpacing, 4);
         p.setFont(f);
         p.setPen(withAlpha(state_ == State::Offline ? QColor("#ff4d6d") : t.accent, 220));
@@ -985,5 +986,5 @@ void PlaylistView::paintEvent(QPaintEvent* e) {
     drawGlyph(p, Glyph::Playlist, QRectF(r.center() - QPointF(26, 46), QSizeF(52, 52)), withAlpha(t.accent, 200));
     p.setPen(t.textDim);
     p.drawText(r.adjusted(10, r.height() / 2 + 14, -10, 0), Qt::AlignHCenter | Qt::AlignTop | Qt::TextWordWrap,
-               QStringLiteral("Bilder, Videos oder Ordner hierher ziehen\noder über + hinzufügen"));
+               T("main.playlist.empty_hint"));
 }

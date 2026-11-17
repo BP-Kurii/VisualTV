@@ -14,6 +14,7 @@
 //   13 Wi-Fi Direct connection refused · 14 TV didn't connect (not confirmed on the TV?) · 15 capture ended
 enum Exit { kOk = 0, kNoP2p = 10, kPortBusy = 11, kNotFound = 12, kRefused = 13, kNoAnswer = 14, kCaptureEnded = 15 };
 #include "util.hpp"
+#include "i18n.hpp"
 
 #include <QCoreApplication>
 #include <QDBusArgument>
@@ -47,6 +48,9 @@ const QString kNMPath = QStringLiteral("/org/freedesktop/NetworkManager");
 const QByteArray kSourceIEs = QByteArray::fromHex("00000600101c4400c8");
 
 int g_sigfd[2];
+
+// user-visible text in the chosen language (the status keywords FEHLER/ENDE/SPIEGELT stay: the GUI parses them)
+QString tx(const char* id) { return QString::fromUtf8(lgcast::i18n::tr(id)); }
 
 void status(const QString& s) {
     std::printf("STATUS: %s\n", qPrintable(s));
@@ -91,7 +95,7 @@ public:
 
     int start() {  // 0 = running, else an exit code
         if (!server_.listen(QHostAddress::AnyIPv4, 7236)) {
-            status(QStringLiteral("FEHLER Port 7236 belegt (läuft schon eine Miracast-Verbindung, z. B. GNOME Network Displays?)"));
+            status(QStringLiteral("FEHLER ") + tx("capture.miracast.port_busy"));
             return kPortBusy;
         }
         connect(&server_, &QTcpServer::newConnection, this, [this] {
@@ -100,10 +104,10 @@ public:
             sock_ = s;
             sinkIp_ = s->peerAddress().toString();
             localIp_ = s->localAddress().toString();
-            status(QStringLiteral("Fernseher verbunden (%1), Abgleich …").arg(sinkIp_));
+            status(tx("capture.miracast.tv_connected").arg(sinkIp_));
             connect(s, &QTcpSocket::readyRead, this, &Session::onData);
             connect(s, &QTcpSocket::disconnected, this, [this] {
-                status(QStringLiteral("ENDE Der Fernseher hat die Verbindung beendet"));
+                status(QStringLiteral("ENDE ") + tx("capture.miracast.tv_ended_connection"));
                 QCoreApplication::exit(0);
             });
             request("OPTIONS", "*", {{"Require", "org.wfa.wfd1.0"}});  // M1
@@ -140,13 +144,13 @@ private:
     bool p2pConnect() {
         dev_ = p2pDevice();
         if (dev_.isEmpty()) {
-            status(QStringLiteral("FEHLER Keine WLAN-Karte mit Wi-Fi Direct gefunden"));
+            status(QStringLiteral("FEHLER ") + tx("capture.miracast.no_p2p_card"));
             return false;
         }
         QDBusMessage m = QDBusMessage::createMethodCall(kNM, dev_, "org.freedesktop.NetworkManager.Device.WifiP2P", "StartFind");
         m.setArguments({QVariantMap{{"timeout", 30}}});
         QDBusConnection::systemBus().call(m);
-        status(QStringLiteral("Suche %1 per Wi-Fi Direct …").arg(name_));
+        status(tx("capture.miracast.searching").arg(name_));
         findTimer_.setInterval(1000);
         connect(&findTimer_, &QTimer::timeout, this, &Session::lookForPeer);
         findTimer_.start();
@@ -156,7 +160,7 @@ private:
     void lookForPeer() {
         if (++findTries_ > findSeconds_) {
             findTimer_.stop();
-            status(QStringLiteral("FEHLER %1 nicht per Wi-Fi Direct gefunden (Miracast am Fernseher aus?)").arg(name_));
+            status(QStringLiteral("FEHLER ") + tx("capture.miracast.not_found").arg(name_));
             QCoreApplication::exit(kNotFound);
             return;
         }
@@ -178,15 +182,15 @@ private:
                             QVariantMap{{"persist", "volatile"}}});
             QDBusMessage r = QDBusConnection::systemBus().call(m);
             if (r.type() != QDBusMessage::ReplyMessage) {
-                status(QStringLiteral("FEHLER Wi-Fi-Direct-Verbindung abgelehnt: ") + r.errorMessage());
+                status(QStringLiteral("FEHLER ") + tx("capture.miracast.p2p_rejected").arg(r.errorMessage()));
                 QCoreApplication::exit(kRefused);
                 return;
             }
             active_ = r.arguments().value(1).value<QDBusObjectPath>().path();
-            status(QStringLiteral("Verbinde per Wi-Fi Direct (am Fernseher evtl. bestätigen) …"));
+            status(tx("capture.miracast.connecting"));
             QTimer::singleShot(60000, this, [this] {
                 if (!sock_) {
-                    status(QStringLiteral("FEHLER Der Fernseher hat sich nicht gemeldet (Verbindung am TV abgelehnt?)"));
+                    status(QStringLiteral("FEHLER ") + tx("capture.miracast.no_answer"));
                     QCoreApplication::exit(kNoAnswer);
                 }
             });
@@ -252,7 +256,7 @@ private:
                 triggered_ = true;
                 request("SET_PARAMETER", "rtsp://localhost/wfd1.0", {}, "wfd_trigger_method: SETUP\r\n");
             } else if (!ok) {
-                status(QStringLiteral("FEHLER Fernseher lehnt ab: %1 (%2)").arg(m.first, what));
+                status(QStringLiteral("FEHLER ") + tx("capture.miracast.tv_refuses").arg(m.first, what));
             }
             return;
         }
@@ -275,7 +279,7 @@ private:
             startStream();
         } else if (meth == "TEARDOWN") {
             reply(m, {{"Session", session_}});
-            status(QStringLiteral("ENDE Am Fernseher beendet"));
+            status(QStringLiteral("ENDE ") + tx("capture.miracast.ended_on_tv"));
             QTimer::singleShot(200, [] { QCoreApplication::exit(0); });
         } else {  // GET/SET_PARAMETER from the TV (keep-alive, IDR request, …): just acknowledge
             reply(m);
@@ -295,7 +299,7 @@ private:
         const QString ports = param(caps, "wfd_client_rtp_ports");
         const int p = ports.section(' ', 1, 1).toInt();
         if (p > 0) rtpPort_ = p;
-        status(QStringLiteral("Fernseher kann: %1×%2, Ton %3").arg(w_).arg(h_).arg(aac_ ? "AAC" : ac.section(' ', 0, 0)));
+        status(tx("capture.miracast.tv_caps").arg(w_).arg(h_).arg(aac_ ? "AAC" : ac.section(' ', 0, 0)));
     }
 
     QString m4Body() const {
@@ -313,12 +317,12 @@ private:
                          "--height", QString::number(h_), "--fps", "30", "--audio", audio_ ? "1" : "0", "--encoder", encoder_};
         capture_.setProcessChannelMode(QProcess::ForwardedErrorChannel);
         capture_.start(QCoreApplication::applicationDirPath() + "/lgcast-capture", args);
-        status(QStringLiteral("SPIEGELT %1×%2 an %3").arg(w_).arg(h_).arg(name_));
+        status(QStringLiteral("SPIEGELT ") + tx("capture.miracast.mirroring").arg(w_).arg(h_).arg(name_));
         keepAlive_.setInterval(25000);  // M16: keep the RTSP session alive (timeout 30 s)
         connect(&keepAlive_, &QTimer::timeout, this, [this] { request("GET_PARAMETER", "rtsp://localhost/wfd1.0"); });
         keepAlive_.start();
         connect(&capture_, &QProcess::finished, this, [](int code) {
-            status(QStringLiteral("ENDE Bildschirmaufnahme beendet (%1)").arg(code));
+            status(QStringLiteral("ENDE ") + tx("capture.miracast.capture_ended").arg(code));
             QCoreApplication::exit(kCaptureEnded);
         });
     }
@@ -342,6 +346,7 @@ private:
 
 int main(int argc, char** argv) {
     QCoreApplication app(argc, argv);
+    lgcast::i18n::init();  // language: configured / system (language/<code>.json)
     qDBusRegisterMetaType<NMSettings>();
     QString name, encoder = "auto";
     bool audio = true;
@@ -354,7 +359,7 @@ int main(int argc, char** argv) {
         else if (a == "--find-seconds" && i + 1 < argc) findSeconds = std::max(3, std::atoi(argv[++i]));
     }
     if (name.isEmpty()) {
-        std::fprintf(stderr, "lgcast-miracast --name <Wi-Fi-Direct-Name des Fernsehers> [--audio 0|1] [--encoder auto|nvenc|cpu] [--find-seconds 30]\n");
+        std::fprintf(stderr, "lgcast-miracast --name <Wi-Fi Direct name of the TV> [--audio 0|1] [--encoder auto|nvenc|cpu] [--find-seconds 30]\n");
         return 1;
     }
     // SIGTERM/SIGINT → orderly teardown in the event loop

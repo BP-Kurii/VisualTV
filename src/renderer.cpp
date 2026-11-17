@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 Patrick Baumgartner
 #include "renderer.hpp"
+#include "i18n.hpp"
 #include "net.hpp"
 #include "util.hpp"
 
@@ -15,7 +16,7 @@ Renderer::Result Renderer::action(Service svc, const std::string& name,
         case Service::ConnectionManager: type = "urn:schemas-upnp-org:service:ConnectionManager:1"; url = dev_.cm_control; break;
     }
     Result r;
-    if (url.empty()) { r.error = "Dienst wird vom Gerät nicht angeboten"; return r; }
+    if (url.empty()) { r.error = i18n::tr("core.renderer.no_service"); return r; }
 
     std::string body =
         "<?xml version=\"1.0\" encoding=\"utf-8\"?>"
@@ -31,12 +32,12 @@ Renderer::Result Renderer::action(Service svc, const std::string& name,
                              body, (name == "SetAVTransportURI" || name == "Play") ? 20000 : 6000);
     // (the LG opens the stream while handling SetAVTransportURI/Play and answers only when data arrives –
     //  live sources like the screen capture need a few seconds for their first bytes)
-    if (!resp) { r.error = "Fernseher antwortet nicht"; return r; }
+    if (!resp) { r.error = i18n::tr("core.renderer.no_answer"); return r; }
     r.body = resp->body;
     if (resp->status != 200) {
         std::string code = trim(xml_tag(resp->body, "errorCode").value_or("?"));
         std::string desc = trim(xml_tag(resp->body, "errorDescription").value_or(""));
-        r.error = "UPnP-Fehler " + code + (desc.empty() ? "" : " (" + desc + ")") + " bei " + name;
+        r.error = i18n::fmt("core.renderer.upnp_error", {code + (desc.empty() ? "" : " (" + desc + ")"), name});
         return r;
     }
     r.ok = true;

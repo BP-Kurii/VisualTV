@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 Patrick Baumgartner
 #include "firetvclient.hpp"
+#include "i18n_qt.hpp"
 
 #include "firetv.hpp"
 #include "remote.hpp"
@@ -251,11 +252,11 @@ QString FireTvClient::cecText(const QString& ip) {
     const QString key = QStringLiteral("firetv/%1/").arg(ip);
     if (!s.value(key + "checked").toBool() || !s.contains(key + "cec")) return {};
     const QString port = s.value(key + "hdmiPort").toInt() > 0 ? QStringLiteral(", HDMI %1").arg(s.value(key + "hdmiPort").toInt()) : QString();
-    if (!s.value(key + "cec").toBool()) return QStringLiteral("CEC aus") + port;
+    if (!s.value(key + "cec").toBool()) return T("firetv.cec.off") + port;
     static const QMap<QString, QString> brand = {{"LG", "SIMPLINK"}, {"Samsung", "Anynet+"}, {"Sony", "Bravia Sync"},
                                                  {"Philips", "EasyLink"}, {"Panasonic", "VIERA Link"}, {"Toshiba", "CE-Link"}};
     const QString v = s.value(key + "cecVendor").toString();
-    return brand.value(v, QStringLiteral("CEC")) + QStringLiteral(" an") + (v.isEmpty() ? QString() : " (" + v + ")") + port;
+    return T("firetv.cec.on").arg(brand.value(v, QStringLiteral("CEC"))) + (v.isEmpty() ? QString() : " (" + v + ")") + port;
 }
 
 QString FireTvClient::linkText(const QString& ip) {
@@ -268,14 +269,14 @@ QString FireTvClient::linkText(const QString& ip) {
     if (const QString c = cecText(ip); !c.isEmpty()) extra << c;
     const QString tail = extra.isEmpty() ? QString() : " · " + extra.join(" · ");
     const QString manual = manualTv(ip);
-    if (manual == QLatin1String("-")) return QStringLiteral("an einem Fernseher ohne Netzwerk (von Hand)") + tail;
-    if (!manual.isEmpty()) return QStringLiteral("an %1 (von Hand)").arg(manual) + tail;
+    if (manual == QLatin1String("-")) return T("firetv.link.offline_manual") + tail;
+    if (!manual.isEmpty()) return T("firetv.link.manual").arg(manual) + tail;
     const QString tv = s.value(key + "tv").toString();
     if (!tv.isEmpty())
-        return QStringLiteral("an %1 (%2)").arg(tv, s.value(key + "by").toString() == QLatin1String("cec") ? QStringLiteral("per CEC vermutet")
-                                                                                                      : QStringLiteral("am Bild erkannt")) + tail;
-    if (s.value(key + "checked").toBool()) return QStringLiteral("an einem Fernseher ohne Netzwerk") + tail;
-    return QStringLiteral("noch nicht geprüft");
+        return T("firetv.link.tv").arg(tv, s.value(key + "by").toString() == QLatin1String("cec") ? T("firetv.link.by_cec")
+                                                                                             : T("firetv.link.by_picture")) + tail;
+    if (s.value(key + "checked").toBool()) return T("firetv.link.offline") + tail;
+    return T("firetv.link.unchecked");
 }
 
 void FireTvClient::key(const QString& keycode) {

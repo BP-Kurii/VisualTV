@@ -7,6 +7,7 @@
 //                      the ship dodges and fires exactly on it; parallax stars, Milky Way and planets behind.
 #include "viz/fxutil.hpp"
 #include "viz/text.hpp"
+#include "i18n.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -352,18 +353,24 @@ public:
             float u = float(t - th.t0) / span;
             float alpha = std::min(1.f, u * 6.f + 0.1f);
             if (th.kind == 2) {  // chain: segments follow the head on the same path, linked by a glowing beam
-                float px = 0, py = 0, pr = 0;
-                bool have = false;
-                for (int k = th.popped; k < th.segs; ++k) {
+                // the head is nearest (it bursts first): beams first, then the segments far → near, so a nearer
+                // segment is never covered by one further back
+                struct Seg { float x, y, r, z; int k; };
+                Seg segs[40];  // th.segs is at most 40
+                int n = 0;
+                for (int k = th.popped; k < th.segs && n < 40; ++k) {
                     double tk = t - k * kGap;
                     if (tk < th.t0) break;
                     V3 p = pos(th, tk);
                     if (!project(p, v, sx, sy, z)) continue;
-                    float rad = th.size * (k ? 0.72f : 1.f) / z * Fo_;
-                    if (have) c.line(px, py, sx, sy, std::max(1.f, std::min(pr, rad) * 0.45f), col * (0.35f * alpha));
-                    orb(c, sx, sy, rad, col * (k ? 0.85f : 1.f), alpha, th.spin + ft * 2.f + k * 0.4f);
-                    px = sx; py = sy; pr = rad; have = true;
+                    segs[n++] = {sx, sy, th.size * (k ? 0.72f : 1.f) / z * Fo_, z, k};
                 }
+                for (int i = 1; i < n; ++i)
+                    c.line(segs[i - 1].x, segs[i - 1].y, segs[i].x, segs[i].y, std::max(1.f, std::min(segs[i - 1].r, segs[i].r) * 0.45f),
+                           col * (0.35f * alpha));
+                std::sort(segs, segs + n, [](const Seg& a2, const Seg& b2) { return a2.z > b2.z; });
+                for (int i = 0; i < n; ++i)
+                    orb(c, segs[i].x, segs[i].y, segs[i].r, col * (segs[i].k ? 0.85f : 1.f), alpha, th.spin + ft * 2.f + segs[i].k * 0.4f);
                 continue;
             }
             V3 p = pos(th, t);
@@ -819,7 +826,7 @@ public:
         digits_ = render_text("0 1 2 3 4 5 6 7 8 9", std::max(12, int(h * 0.04f)));
         dglyph_ = split_glyphs(digits_);
         if (dglyph_.size() != 10) dglyph_.clear();
-        label_ = render_text("PUNKTE", std::max(10, int(h * 0.025f)));
+        label_ = render_text(i18n::tr("vizfx.games.score"), std::max(10, int(h * 0.025f)));
         mesh_pal_ = -1;
     }
 

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 Patrick Baumgartner
 #include "cast.hpp"
+#include "i18n.hpp"
 #include "group_sync.hpp"
 #include "net.hpp"
 #include "util.hpp"
@@ -132,9 +133,7 @@ std::vector<std::string> expand_media_paths(const std::vector<std::string>& path
 }
 
 std::string fetch_problem_hint(const std::string& tv_name, const std::string& pc_ip, int port) {
-    return tv_name + " holt den Stream nicht ab – er erreicht den PC unter " + pc_ip + ":" + std::to_string(port) +
-           " nicht. Vermutlich blockiert die Firewall des PCs den Port " + std::to_string(port) +
-           "/TCP, ein VPN sperrt den Zugriff aufs lokale Netz, oder das Firmennetz trennt Fernseher und PC.";
+    return i18n::fmt("core.cast.fetch_problem", {tv_name, pc_ip, std::to_string(port)});
 }
 
 }  // namespace lgcast

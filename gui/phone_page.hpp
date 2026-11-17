@@ -3,9 +3,11 @@
 #pragma once
 // The phone remote page (served at http://<pc>:<port>/). Self-contained: no external files.
 // All dynamic text is inserted with textContent – file and station names can't inject markup.
+// Translations (filled in by PhoneRemote when it serves the page): {{id}} = HTML-escaped text, {{html:id}} = text
+// with markup, {{lang}} = language code; texts for JavaScript come from tr("id"), its table replaces /*L10N*/{}.
 
 static const char kPhonePage[] = R"HTML(<!doctype html>
-<html lang="de">
+<html lang="{{lang}}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -72,9 +74,9 @@ li .name { flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; 
 <body>
 <div id="pinbox">
   <div class="logo" style="font-size:30px">LG Cast</div>
-  <p class="muted">PIN eingeben – sie steht am PC unter<br>Optionen › Netzwerk</p>
+  <p class="muted">{{html:phone.page.pin_prompt}}</p>
   <input id="pin" inputmode="numeric" maxlength="8" autocomplete="off">
-  <div><button id="pinok" style="margin-top:14px">Verbinden</button></div>
+  <div><button id="pinok" style="margin-top:14px">{{phone.page.connect}}</button></div>
   <div id="err"></div>
 </div>
 
@@ -82,12 +84,12 @@ li .name { flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; 
   <header>
     <div class="logo">LG Cast</div>
     <div class="tv" id="tv"></div>
-    <button class="power" id="power" title="Fernseher aus/an">⏻</button>
+    <button class="power" id="power" title="{{phone.page.power_tip}}">⏻</button>
   </header>
 
   <div class="card">
-    <div class="screen" id="screen">BEREIT</div>
-    <h2 id="title">Verbinde …</h2>
+    <div class="screen" id="screen">{{phone.page.ready}}</div>
+    <h2 id="title">{{phone.page.connecting}}</h2>
     <div class="info" id="info"></div>
     <input type="range" id="seek" min="0" max="1" step="1" value="0">
     <div class="times"><span id="t0">–</span><span id="t1">–</span></div>
@@ -105,22 +107,22 @@ li .name { flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; 
       <input type="range" id="vol" min="0" max="100" step="1">
       <span id="volv" style="width:30px;text-align:right;color:var(--dim)"></span>
     </div>
-    <div class="switch" style="margin-top:8px"><span>Nachtmodus <span class="muted">(Filme)</span></span>
+    <div class="switch" style="margin-top:8px"><span>{{phone.page.night}} <span class="muted">{{phone.page.night_hint}}</span></span>
       <button class="toggle" id="night"></button></div>
   </div>
 
   <div class="card">
     <div class="tabs">
-      <button data-tab="pl" class="sel">Playlist</button>
-      <button data-tab="radio">Radio</button>
-      <button data-tab="fx">Effekte</button>
+      <button data-tab="pl" class="sel">{{phone.page.tab_playlist}}</button>
+      <button data-tab="radio">{{phone.page.tab_radio}}</button>
+      <button data-tab="fx">{{phone.page.tab_effects}}</button>
       <button data-tab="ftv" id="ftvtab" style="display:none">Fire TV</button>
     </div>
     <ul id="pl"></ul>
     <div id="radio" style="display:none">
       <ul id="radiolist"></ul>
-      <button id="pcsound" style="width:100%;margin-top:10px">🔊 PC-Ton auf den Fernseher</button>
-      <button id="screen" style="width:100%;margin-top:8px">🖥 PC-Bildschirm spiegeln</button>
+      <button id="pcsound" style="width:100%;margin-top:10px">{{phone.page.pc_sound}}</button>
+      <button id="screen" style="width:100%;margin-top:8px">{{phone.page.mirror_screen}}</button>
     </div>
     <ul id="fx" style="display:none"></ul>
     <div id="ftv" style="display:none">
@@ -130,11 +132,11 @@ li .name { flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; 
         <span></span><button data-k="KEYCODE_DPAD_DOWN">▼</button><span></span>
       </div>
       <div class="row3">
-        <button data-k="KEYCODE_BACK">↩ Zurück</button><button data-k="KEYCODE_HOME">⌂ Home</button><button data-k="KEYCODE_MENU">☰ Menü</button>
+        <button data-k="KEYCODE_BACK">{{firetv.key.back}}</button><button data-k="KEYCODE_HOME">{{firetv.key.home}}</button><button data-k="KEYCODE_MENU">{{firetv.key.menu}}</button>
         <button data-k="KEYCODE_MEDIA_REWIND">⏪</button><button data-k="KEYCODE_MEDIA_PLAY_PAUSE">⏯</button><button data-k="KEYCODE_MEDIA_FAST_FORWARD">⏩</button>
       </div>
-      <div class="row" style="margin-top:10px"><input id="ftvtext" placeholder="Text fürs Suchfeld …" style="flex:1;padding:10px;border-radius:12px;border:1px solid var(--border);background:rgba(0,0,0,.3);color:var(--text)">
-        <button id="ftvsend">Suchen</button></div>
+      <div class="row" style="margin-top:10px"><input id="ftvtext" placeholder="{{phone.page.ftv_placeholder}}" style="flex:1;padding:10px;border-radius:12px;border:1px solid var(--border);background:rgba(0,0,0,.3);color:var(--text)">
+        <button id="ftvsend">{{phone.page.search}}</button></div>
       <div id="ftvapps" class="apps"></div>
     </div>
   </div>
@@ -143,6 +145,8 @@ li .name { flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; 
 <script>
 "use strict";
 const $ = id => document.getElementById(id);
+const L = /*L10N*/{};
+const tr = id => L[id] || id;
 let pin = localStorage.getItem("lgcast-pin") || "";
 { // link with ?pin=1234 (e.g. from a QR code): remember it and remove it from the address bar
   const q = new URLSearchParams(location.search).get("pin");
@@ -160,7 +164,7 @@ async function api(path, body) {
   const r = await fetch(path, { method: body ? "POST" : "GET", headers: { "X-PIN": pin, "Content-Type": "application/json" },
                                 body: body ? JSON.stringify(body) : undefined, cache: "no-store" });
   if (r.status === 401 || r.status === 429) {
-    showPin(r.status === 429 ? "Zu viele Versuche – bitte 1 Minute warten" : (pin ? "PIN falsch" : ""));
+    showPin(r.status === 429 ? tr("phone.js.too_many") : (pin ? tr("phone.js.wrong_pin") : ""));
     throw new Error("auth");
   }
   return r;
@@ -186,15 +190,15 @@ function renderLists(s) {
   if (key === lastLists) return;
   lastLists = key;
   const pl = $("pl"); pl.replaceChildren();
-  if (!s.playlist.length) { const d = document.createElement("div"); d.className = "muted"; d.textContent = "Die Playlist ist leer."; pl.append(d); }
+  if (!s.playlist.length) { const d = document.createElement("div"); d.className = "muted"; d.textContent = tr("phone.js.playlist_empty"); pl.append(d); }
   s.playlist.forEach((p, i) => pl.append(item(i === s.current ? "▶" : p.live ? "📻" : ["🖼", "🎬", "🎵"][p.kind] || "•", p.name,
                                                i === s.current, () => cmd("play", i))));
   const rl = $("radiolist"); rl.replaceChildren();
-  if (!s.radio.length) { const d = document.createElement("div"); d.className = "muted"; d.textContent = "Noch keine Favoriten – am PC unter Internetradio mit ★ hinzufügen."; rl.append(d); }
+  if (!s.radio.length) { const d = document.createElement("div"); d.className = "muted"; d.textContent = tr("phone.js.no_favorites"); rl.append(d); }
   s.radio.forEach(r => rl.append(item("📻", r.name, false, () => cmd("radio", r.entry))));
   const fx = $("fx"); fx.replaceChildren();
-  if (!s.viz.enabled) { const d = document.createElement("div"); d.className = "muted"; d.textContent = "Visualisierungen sind am PC ausgeschaltet."; fx.append(d); }
-  fx.append(item("🔀", "Wechselnd (alle aktivierten)", s.viz.mode !== "fixed", () => cmd("viz", "cycle")));
+  if (!s.viz.enabled) { const d = document.createElement("div"); d.className = "muted"; d.textContent = tr("phone.js.viz_off"); fx.append(d); }
+  fx.append(item("🔀", tr("phone.js.cycle"), s.viz.mode !== "fixed", () => cmd("viz", "cycle")));
   s.viz.effects.forEach(e => fx.append(item("✦", e.name, s.viz.mode === "fixed" && s.viz.preset === e.id, () => cmd("viz", e.id))));
 }
 let lastFtv = "";
@@ -211,18 +215,18 @@ function renderFtv(s) {
 function render(s) {
   renderFtv(s);
   $("pinbox").style.display = "none"; $("app").style.display = "block";
-  $("tv").textContent = s.tv.name ? s.tv.name + (s.tv.online ? "" : " · aus") : "kein Fernseher";
+  $("tv").textContent = s.tv.name ? (s.tv.online ? s.tv.name : tr("phone.js.tv_off").replace("%1", () => s.tv.name)) : tr("phone.js.no_tv");
   $("power").style.display = s.tv.name ? "" : "none";
   const playing = s.state === "PLAYING", active = playing || s.state === "PAUSED_PLAYBACK" || s.state === "LOADING";
-  $("title").textContent = active ? (s.title || "…") : (s.state === "OFFLINE" ? "Fernseher nicht erreichbar" : "Nichts in Wiedergabe");
+  $("title").textContent = active ? (s.title || "…") : (s.state === "OFFLINE" ? tr("phone.js.tv_unreachable") : tr("phone.js.nothing_playing"));
   $("info").textContent = active ? s.info : "";
   $("toggle").textContent = playing ? "⏸" : "▶";
-  if (!active && !s.hasPreview) { $("screen").style.backgroundImage = ""; $("screen").textContent = s.state === "OFFLINE" ? "AUS" : "BEREIT"; }
+  if (!active && !s.hasPreview) { $("screen").style.backgroundImage = ""; $("screen").textContent = s.state === "OFFLINE" ? tr("phone.js.screen_off") : tr("phone.page.ready"); }
   if (!dragging) {
     $("seek").max = s.dur > 0 ? Math.floor(s.dur) : 1;
     $("seek").value = s.pos > 0 ? Math.floor(s.pos) : 0;
     $("seek").disabled = !(s.dur > 0);
-    $("t0").textContent = fmt(s.pos); $("t1").textContent = s.dur > 0 ? fmt(s.dur) : (active ? "live" : "–");
+    $("t0").textContent = fmt(s.pos); $("t1").textContent = s.dur > 0 ? fmt(s.dur) : (active ? tr("phone.js.live") : "–");
   }
   if (!volDrag && s.volume >= 0) { $("vol").value = s.volume; $("volv").textContent = s.volume; }
   $("mute").textContent = s.muted ? "🔇" : "🔊";
@@ -250,7 +254,7 @@ $("stop").onclick = () => cmd("stop");
 $("next").onclick = () => cmd("next");
 $("prev").onclick = () => cmd("prev");
 $("mute").onclick = () => cmd("mute");
-$("power").onclick = () => { if (confirm(state && state.tv.online ? "Fernseher ausschalten?" : "Fernseher einschalten (Wake-on-LAN)?")) cmd("power"); };
+$("power").onclick = () => { if (confirm(state && state.tv.online ? tr("phone.js.confirm_off") : tr("phone.js.confirm_on"))) cmd("power"); };
 $("night").onclick = () => cmd("night", !(state && state.night));
 $("pcsound").onclick = () => cmd("pcsound");
 document.querySelectorAll("#ftv [data-k]").forEach(b => b.onclick = () => api("/api/cmd", { cmd: "ftv", value: { kind: "key", value: b.dataset.k } }).catch(() => {}));

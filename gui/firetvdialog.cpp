@@ -3,6 +3,7 @@
 #include "firetvdialog.hpp"
 
 #include "firetvclient.hpp"
+#include "i18n_qt.hpp"
 #include "widgets.hpp"
 
 #include <QCheckBox>
@@ -49,13 +50,13 @@ FireTvDialog::FireTvDialog(FireTvClient* client, QWidget* parent) : QDialog(pare
     sticks_ = new QComboBox(left);
     sticks_->setFocusPolicy(Qt::NoFocus);
     srow->addWidget(sticks_, 1);
-    auto* setup = btn(QStringLiteral("Einrichten …"), left, 110);
-    setup->setToolTip(QStringLiteral("Schritt-für-Schritt-Anleitung: ADB-Debugging am Stick, PC zulassen, SIMPLINK"));
+    auto* setup = btn(T("firetv.dlg.setup"), left, 110);
+    setup->setToolTip(T("firetv.dlg.setup_tip"));
     connect(setup, &QPushButton::clicked, this, [this] { emit setupRequested(false); });
     srow->addStretch();
     srow->addWidget(setup);
     ll->addLayout(srow);
-    status_ = new QLabel(QStringLiteral("verbinde …"), left);
+    status_ = new QLabel(T("firetv.dlg.connecting"), left);
     status_->setObjectName(QStringLiteral("dim"));
     ll->addWidget(status_);
     link_ = new QLabel(left);
@@ -65,17 +66,17 @@ FireTvDialog::FireTvDialog(FireTvClient* client, QWidget* parent) : QDialog(pare
     preview_->setMinimumSize(480, 270);
     preview_->setAlignment(Qt::AlignCenter);
     preview_->setStyleSheet(QStringLiteral("background:#05030a; border-radius:12px; color:#777"));
-    preview_->setText(QStringLiteral("Vorschau"));
+    preview_->setText(T("firetv.dlg.preview"));
     ll->addWidget(preview_, 1);
-    live_ = new QCheckBox(QStringLiteral("Live-Vorschau (alle 3 s; Netflix && Co. bleiben wegen Kopierschutz schwarz)"), left);
+    live_ = new QCheckBox(T("firetv.dlg.live"), left);
     live_->setChecked(true);
     live_->setFocusPolicy(Qt::NoFocus);
     ll->addWidget(live_);
     auto* trow = new QHBoxLayout;
     text_ = new QLineEdit(left);
-    text_->setPlaceholderText(QStringLiteral("Text für das Suchfeld am Fernseher …"));
-    auto* send = btn(QStringLiteral("Senden"), left, 90);
-    auto* search = btn(QStringLiteral("Senden + Suchen"), left, 140);
+    text_->setPlaceholderText(T("firetv.dlg.text_placeholder"));
+    auto* send = btn(T("firetv.dlg.send"), left, 90);
+    auto* search = btn(T("firetv.dlg.send_search"), left, 140);
     trow->addWidget(text_, 1);
     trow->addWidget(send);
     trow->addWidget(search);
@@ -99,7 +100,7 @@ FireTvDialog::FireTvDialog(FireTvClient* client, QWidget* parent) : QDialog(pare
     }
     rl->addLayout(pad);
     auto* nav = new QHBoxLayout;
-    for (const K& k : {K{"↩ Zurück", "KEYCODE_BACK", 0, 0}, K{"⌂ Home", "KEYCODE_HOME", 0, 0}, K{"☰ Menü", "KEYCODE_MENU", 0, 0}}) {
+    for (const K& k : {K{T("firetv.key.back"), "KEYCODE_BACK", 0, 0}, K{T("firetv.key.home"), "KEYCODE_HOME", 0, 0}, K{T("firetv.key.menu"), "KEYCODE_MENU", 0, 0}}) {
         auto* b = btn(k.label, right, 80);
         connect(b, &QPushButton::clicked, this, [this, c = k.code] { ftv_->key(c); });
         nav->addWidget(b);
@@ -112,7 +113,7 @@ FireTvDialog::FireTvDialog(FireTvClient* client, QWidget* parent) : QDialog(pare
         media->addWidget(b);
     }
     rl->addLayout(media);
-    auto* appsTitle = new QLabel(QStringLiteral("APPS"), right);
+    auto* appsTitle = new QLabel(T("firetv.dlg.apps"), right);
     appsTitle->setObjectName(QStringLiteral("sectionTitle"));
     rl->addWidget(appsTitle);
     appsBox_ = new QWidget(right);
@@ -122,8 +123,8 @@ FireTvDialog::FireTvDialog(FireTvClient* client, QWidget* parent) : QDialog(pare
     rl->addWidget(appsBox_);
     rl->addStretch();
     auto* power = new QHBoxLayout;
-    auto* sl = btn(QStringLiteral("Stick schlafen"), right, 120);
-    auto* wk = btn(QStringLiteral("Stick wecken"), right, 120);
+    auto* sl = btn(T("firetv.dlg.sleep"), right, 120);
+    auto* wk = btn(T("firetv.dlg.wake"), right, 120);
     power->addWidget(sl);
     power->addWidget(wk);
     rl->addLayout(power);
@@ -136,11 +137,11 @@ FireTvDialog::FireTvDialog(FireTvClient* client, QWidget* parent) : QDialog(pare
     connect(wk, &QPushButton::clicked, ftv_, &FireTvClient::wake);
     connect(ftv_, &FireTvClient::appsChanged, this, &FireTvDialog::rebuildApps);
     connect(ftv_, &FireTvClient::status, this, [this](const QString& st, const QString& name) {
-        if (st == "device") status_->setText(QStringLiteral("Verbunden mit %1 (%2)").arg(name, ftv_->ip()));
-        else if (st == "unauthorized") status_->setText(QStringLiteral("Am Fernseher „USB-Debugging zulassen?“ bestätigen – dann neu öffnen"));
-        else if (st == "noadb") status_->setText(QStringLiteral("Das Werkzeug „adb“ fehlt (sudo apt install adb)"));
-        else if (st == "nodebug") status_->setText(QStringLiteral("%1 gefunden, aber ADB-Debugging ist aus – siehe „Einrichten …“").arg(name));
-        else status_->setText(QStringLiteral("Kein Fire TV gefunden – ist der Stick an? Siehe „Einrichten …“"));
+        if (st == "device") status_->setText(T("firetv.dlg.connected").arg(name, ftv_->ip()));
+        else if (st == "unauthorized") status_->setText(T("firetv.dlg.unauthorized"));
+        else if (st == "noadb") status_->setText(T("firetv.dlg.noadb"));
+        else if (st == "nodebug") status_->setText(T("firetv.dlg.nodebug").arg(name));
+        else status_->setText(T("firetv.dlg.notfound"));
         if (isVisible() && (st == "noadb" || st == "nodebug" || st == "notfound")) emit setupRequested(true);
     });
     connect(ftv_, &FireTvClient::screenshotReady, this, [this](const QImage& img) {
@@ -167,8 +168,8 @@ void FireTvDialog::refreshSticks() {
     sticks_->setCurrentIndex(qMax(0, sticks_->findData(ftv_->ip())));
     sticks_->setVisible(list.size() > 1);  // a choice only with several sticks
     const QString lt = ftv_->ip().isEmpty() ? QString() : FireTvClient::linkText(ftv_->ip());
-    link_->setText(lt.isEmpty() ? QString() : lt.startsWith(QLatin1String("noch")) ? QStringLiteral("Zuordnung zum Fernseher wird geprüft …")
-                                                                                  : QStringLiteral("Steckt ") + lt);
+    link_->setText(lt.isEmpty() ? QString() : lt == T("firetv.link.unchecked") ? T("firetv.dlg.link_checking")
+                                                                              : T("firetv.dlg.plugged").arg(lt));
 }
 
 void FireTvDialog::rebuildApps() {

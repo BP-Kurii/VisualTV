@@ -4,7 +4,10 @@
 #include <QPointer>
 #include <QImage>
 #include <QJsonObject>
+#include "icy.hpp"
+
 #include <QMainWindow>
+#include <memory>
 #include <QStringList>
 #include <atomic>
 #include <functional>
@@ -92,6 +95,10 @@ private:
     QComboBox* themeBox_ = nullptr;
     QLabel* nowTitle_ = nullptr;
     QLabel* nowInfo_ = nullptr;
+    // internet radio: the stream's current title (ICY), shown instead of the station name
+    std::unique_ptr<lgcast::IcyWatcher> icy_;
+    QString station_, icyPath_;
+    void onStreamTitle(const QString& streamTitle);
     QLabel* statusLine_ = nullptr;
     QWidget* trackRow_ = nullptr;
     QComboBox* audioBox_ = nullptr;

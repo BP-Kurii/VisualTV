@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 Patrick Baumgartner
 #include "exif.hpp"
+#include "i18n.hpp"
 
 #include "util.hpp"
 
@@ -111,11 +112,12 @@ std::optional<ExifInfo> read_exif(const std::string& path) {
 }
 
 std::string german_date(const std::string& dt) {
-    static const char* months[] = {"Januar", "Februar", "März", "April", "Mai", "Juni", "Juli",
-                                   "August", "September", "Oktober", "November", "Dezember"};
+    static const char* months[] = {"core.exif.month_01", "core.exif.month_02", "core.exif.month_03", "core.exif.month_04",
+                                   "core.exif.month_05", "core.exif.month_06", "core.exif.month_07", "core.exif.month_08",
+                                   "core.exif.month_09", "core.exif.month_10", "core.exif.month_11", "core.exif.month_12"};
     int y = 0, m = 0, d = 0;
     if (std::sscanf(dt.c_str(), "%d:%d:%d", &y, &m, &d) != 3 || y < 1900 || m < 1 || m > 12 || d < 1 || d > 31) return "";
-    return std::to_string(d) + ". " + months[m - 1] + " " + std::to_string(y);
+    return i18n::fmt("core.exif.date", {std::to_string(d), i18n::tr(months[m - 1]), std::to_string(y)});
 }
 
 namespace {

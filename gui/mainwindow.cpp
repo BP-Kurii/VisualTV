@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 Patrick Baumgartner
 #include "mainwindow.hpp"
+#include "songinfo.hpp"
 
 #include "pluginui.hpp"
 #include "optionsdialog.hpp"
@@ -27,6 +28,7 @@
 #include "vizrunner.hpp"
 #include "media.hpp"
 #include "widgets.hpp"
+#include "i18n_qt.hpp"
 
 #include <QApplication>
 #include <QCheckBox>
@@ -137,11 +139,10 @@ MainWindow::MainWindow(Controller* controller, bool startHidden) : ctrl_(control
         groupMissing_ = missing;
         QStringList parts;
         for (const auto& n : active) parts << QStringLiteral("+ ") + n;
-        for (const auto& n : missing) parts << QStringLiteral("+ %1 (aus)").arg(n);
+        for (const auto& n : missing) parts << T("main.group.member_off").arg(n);
         groupLbl_->setText(parts.join(QStringLiteral("  ")));
         groupLbl_->setVisible(!parts.isEmpty());
-        groupLbl_->setToolTip(QStringLiteral("Spielt gleichzeitig mit – ein gemeinsamer Stream, die Fernseher werden "
-                                             "nach dem Start aufeinander abgestimmt (etwa 0,1 s genau)"));
+        groupLbl_->setToolTip(T("main.group.label_tip"));
     });
     connect(ctrl_, &Controller::remoteStatus, this,
             [this](const QString& name, const QString& kind, bool paired, bool canOff, bool canWake, bool online) {
@@ -149,12 +150,12 @@ MainWindow::MainWindow(Controller* controller, bool startHidden) : ctrl_(control
                 const bool usable = online ? canOff : canWake;
                 powerBtn_->setVisible(canOff || canWake);
                 powerBtn_->setEnabled(usable);
-                powerBtn_->setToolTip(online ? (canOff ? (paired ? QStringLiteral("%1 ausschalten").arg(name)
-                                                                 : QStringLiteral("%1 ausschalten (einmalig koppeln)").arg(name))
-                                                       : QStringLiteral("%1 kann nicht per Netzwerk ausgeschaltet werden").arg(name))
-                                             : (canWake ? QStringLiteral("%1 einschalten (Wake-on-LAN)").arg(name)
-                                                        : QStringLiteral("%1 ist aus").arg(name)));
-                if (!online && tvBox_->count() == 0) tvBox_->setPlaceholderText(name + QStringLiteral(" – aus"));
+                powerBtn_->setToolTip(online ? (canOff ? (paired ? T("main.power.off_tip").arg(name)
+                                                                 : T("main.power.off_pair_tip").arg(name))
+                                                       : T("main.power.cannot_off_tip").arg(name))
+                                             : (canWake ? T("main.power.wake_tip").arg(name)
+                                                        : T("main.power.is_off_tip").arg(name)));
+                if (!online && tvBox_->count() == 0) tvBox_->setPlaceholderText(T("main.tv.placeholder_off").arg(name));
                 if (optionsDlg_) optionsDlg_->refreshDevicesView();
                 Q_UNUSED(kind);
             });
@@ -199,7 +200,7 @@ MainWindow::MainWindow(Controller* controller, bool startHidden) : ctrl_(control
         for (int i = 0; i < al.size(); ++i) audioBox_->addItem(al[i], i);
         audioBox_->setCurrentIndex(qMax(0, as));
         subBox_->clear();
-        subBox_->addItem(QStringLiteral("Aus"), -1);
+        subBox_->addItem(T("main.track.subtitle_off"), -1);
         for (int i = 0; i < sl.size(); ++i) subBox_->addItem(sl[i], i);
         subBox_->setCurrentIndex(ss + 1);
         audioBox_->setEnabled(al.size() > 1);
@@ -257,7 +258,7 @@ MainWindow::MainWindow(Controller* controller, bool startHidden) : ctrl_(control
         if (currentPath_ != QLatin1String("phone:") && (state_ == QLatin1String("PLAYING") || state_ == QLatin1String("PAUSED_PLAYBACK"))) return;
         if (state_ == QLatin1String("OFFLINE") || state_.isEmpty()) return;  // no TV yet – the retry comes back
         if (state_ == QLatin1String("FOREIGN")) return;  // another DLNA source plays on the TV
-        onMessage(QStringLiteral("%1 spielt – Ton geht an den Fernseher").arg(phoneAudio_->activePhone()), false);
+        onMessage(T("main.phone.autostart").arg(phoneAudio_->activePhone()), false);
         playPhoneSound();
     };
     connect(phoneAudio_, &PhoneAudio::playing, this, autoStart);
@@ -269,7 +270,7 @@ MainWindow::MainWindow(Controller* controller, bool startHidden) : ctrl_(control
         phoneSuppressed_ = false;  // next time the phone plays, it may start again
         if (currentPath_ != QLatin1String("phone:") || !AppSettings::load().phoneAutoTv) return;
         if (state_ != QLatin1String("PLAYING") && state_ != QLatin1String("LOADING")) return;
-        onMessage(QStringLiteral("Handy spielt nicht mehr – Wiedergabe beendet"), false);
+        onMessage(T("main.phone.stopped"), false);
         call([c = ctrl_] { c->stopPlayback(); });
     });
     applySettings(AppSettings::load());
@@ -281,7 +282,7 @@ MainWindow::MainWindow(Controller* controller, bool startHidden) : ctrl_(control
 // ------------------------------------------------------------------ several TVs ---
 
 void MainWindow::setPcRenderer(bool on) {
-    const QString name = QStringLiteral("Dieser PC (%1)").arg(QSysInfo::machineHostName());
+    const QString name = T("main.pc_renderer.name").arg(QSysInfo::machineHostName());
     if (!on) {
         call([c = ctrl_] { c->leavePcRenderer(); });
         if (pcRenderer_) {
@@ -301,7 +302,7 @@ void MainWindow::setPcRenderer(bool on) {
         for (const QNetworkAddressEntry& e : ni.addressEntries())
             if (e.ip().toString() == ip) iface = ni.name();
     if (ip.isEmpty() || iface.isEmpty()) {
-        onMessage(QStringLiteral("Kein Netzwerk für den PC-Player gefunden"), true);
+        onMessage(T("main.pc_renderer.no_network"), true);
         QSignalBlocker b(pcBtn_);
         pcBtn_->setChecked(false);
         return;
@@ -312,18 +313,18 @@ void MainWindow::setPcRenderer(bool on) {
     const QString uuid = QUuid::createUuidV5(QUuid(), QStringLiteral("lgcast-pc-") + QSysInfo::machineHostName()).toString(QUuid::WithoutBraces);
     connect(pcRenderer_, &QProcess::finished, this, [this] {
         if (quitting_ || !pcBtn_) return;
-        onMessage(QStringLiteral("Der PC-Player (gmediarender) wurde beendet"), true);
+        onMessage(T("main.pc_renderer.ended"), true);
         pcBtn_->setChecked(false);  // → leaves the group
     });
     pcRenderer_->start(QStringLiteral("gmediarender"), {QStringLiteral("-f"), name, QStringLiteral("-I"), iface,
                                                          QStringLiteral("-p"), QString::number(port), QStringLiteral("-u"), uuid});
-    onMessage(QStringLiteral("Starte den PC-Player …"), false);
+    onMessage(T("main.pc_renderer.starting"), false);
     call([c = ctrl_, ip, port, name] { c->joinPcRenderer(ip, port, name); });
 }
 
 void MainWindow::showGroupMenu() {
     QMenu menu(this);
-    auto* head = menu.addAction(QStringLiteral("Gleichzeitig abspielen auf:"));
+    auto* head = menu.addAction(T("main.group.menu_head"));
     head->setEnabled(false);
     const QString main = tvBox_->currentText();
     QStringList chosen = groupActive_ + groupMissing_;
@@ -333,11 +334,11 @@ void MainWindow::showGroupMenu() {
     for (const auto& n : groupMissing_)
         if (!names.contains(n)) names << n;  // chosen earlier, currently switched off
     if (names.isEmpty()) {
-        auto* none = menu.addAction(QStringLiteral("kein weiterer Fernseher gefunden – Suche (Radar) starten"));
+        auto* none = menu.addAction(T("main.group.none_found"));
         none->setEnabled(false);
     }
     for (const auto& n : names) {
-        auto* a = menu.addAction(groupMissing_.contains(n) ? n + QStringLiteral(" (nicht erreichbar)") : n);
+        auto* a = menu.addAction(groupMissing_.contains(n) ? T("main.group.unreachable").arg(n) : n);
         a->setCheckable(true);
         a->setChecked(chosen.contains(n));
         connect(a, &QAction::toggled, this, [this, n](bool on) {
@@ -349,9 +350,9 @@ void MainWindow::showGroupMenu() {
     }
     if (!chosen.isEmpty()) {
         menu.addSeparator();
-        connect(menu.addAction(QStringLiteral("Jetzt synchronisieren")), &QAction::triggered, this,
+        connect(menu.addAction(T("main.group.sync_now")), &QAction::triggered, this,
                 [this] { call([c = ctrl_] { c->resync(); }); });
-        connect(menu.addAction(QStringLiteral("Nur %1").arg(main)), &QAction::triggered, this,
+        connect(menu.addAction(T("main.group.only").arg(main)), &QAction::triggered, this,
                 [this] { call([c = ctrl_] { c->setGroup({}); }); });
     }
     menu.exec(groupBtn_->mapToGlobal(QPoint(0, groupBtn_->height())));
@@ -370,18 +371,18 @@ void MainWindow::buildUi() {
     auto* header = new QHBoxLayout;
     header->addWidget(new GradientTitle(QStringLiteral("LG Cast"), root));
     header->addStretch();
-    header->addWidget(label(QStringLiteral("Fernseher"), "dim", root));
+    header->addWidget(label(T("main.header.tv"), "dim", root));
     tvBox_ = new QComboBox(root);
     tvBox_->setMinimumWidth(230);
-    tvBox_->setPlaceholderText(QStringLiteral("suche …"));
+    tvBox_->setPlaceholderText(T("main.header.searching"));
     header->addWidget(tvBox_);
     groupBtn_ = new GlowButton(Glyph::Add, 34, false, root);
-    groupBtn_->setToolTip(QStringLiteral("Gleichzeitig auf weiteren Fernsehern abspielen"));
+    groupBtn_->setToolTip(T("main.header.group_tip"));
     header->addWidget(groupBtn_);
     if (!QStandardPaths::findExecutable(QStringLiteral("gmediarender")).isEmpty()) {
         pcBtn_ = new GlowButton(Glyph::Pc, 34, false, root);
         pcBtn_->setCheckable(true);
-        pcBtn_->setToolTip(QStringLiteral("Diesen PC mitspielen lassen (gmediarender) – zum Testen der Synchronisation"));
+        pcBtn_->setToolTip(T("main.header.pc_renderer_tip"));
         header->addWidget(pcBtn_);
         connect(pcBtn_, &QAbstractButton::toggled, this, &MainWindow::setPcRenderer);
     }
@@ -389,13 +390,13 @@ void MainWindow::buildUi() {
     groupLbl_->setVisible(false);
     header->addWidget(groupLbl_);
     auto* scanBtn = new GlowButton(Glyph::Radar, 34, false, root);
-    scanBtn->setToolTip(QStringLiteral("Fernseher suchen"));
+    scanBtn->setToolTip(T("main.header.scan_tip"));
     header->addWidget(scanBtn);
     powerBtn_ = new GlowButton(Glyph::Power, 34, false, root);
     powerBtn_->setVisible(false);  // shown once the TV's remote control / Wake-on-LAN is known
     header->addWidget(powerBtn_);
     header->addSpacing(16);
-    header->addWidget(label(QStringLiteral("Theme"), "dim", root));
+    header->addWidget(label(T("main.header.theme"), "dim", root));
     themeBox_ = new QComboBox(root);
     for (const Theme& t : ThemeManager::instance().themes()) themeBox_->addItem(t.name, t.id);
     connect(&ThemeManager::instance(), &ThemeManager::listChanged, this, [this] {
@@ -411,8 +412,8 @@ void MainWindow::buildUi() {
     connect(groupBtn_, &QAbstractButton::clicked, this, &MainWindow::showGroupMenu);
     connect(powerBtn_, &QAbstractButton::clicked, this, [this] {
         if (tvOnline_ && (state_ == QLatin1String("PLAYING") || state_ == QLatin1String("PAUSED_PLAYBACK")) &&
-            QMessageBox::question(this, QStringLiteral("Fernseher ausschalten"),
-                                  QStringLiteral("Gerade läuft etwas. Fernseher trotzdem ausschalten?")) != QMessageBox::Yes)
+            QMessageBox::question(this, T("main.power.confirm_title"),
+                                  T("main.power.confirm_text")) != QMessageBox::Yes)
             return;
         call([c = ctrl_] { c->powerToggle(); });
     });
@@ -437,11 +438,11 @@ void MainWindow::buildUi() {
     sl->setSpacing(8);
     tv_ = new TvScreen(stage);
     sl->addWidget(tv_, 1);
-    nowTitle_ = label(QStringLiteral("Nichts in Wiedergabe"), "nowTitle", stage);
+    nowTitle_ = label(T("main.now.nothing"), "nowTitle", stage);
     nowTitle_->setAlignment(Qt::AlignCenter);
     nowTitle_->setTextInteractionFlags(Qt::NoTextInteraction);
     sl->addWidget(nowTitle_);
-    nowInfo_ = label(QStringLiteral("Dateien rechts hinzufügen oder im Dateimanager „Auf LG wiedergeben“ wählen"), "dim", stage);
+    nowInfo_ = label(T("main.now.hint"), "dim", stage);
     nowInfo_->setAlignment(Qt::AlignCenter);
     nowInfo_->setWordWrap(true);
     sl->addWidget(nowInfo_);
@@ -451,12 +452,12 @@ void MainWindow::buildUi() {
     auto* tr = new QHBoxLayout(trackRow_);
     tr->setContentsMargins(0, 2, 0, 2);
     tr->addStretch();
-    tr->addWidget(label(QStringLiteral("Ton"), "dim", trackRow_));
+    tr->addWidget(label(T("main.track.audio"), "dim", trackRow_));
     audioBox_ = new QComboBox(trackRow_);
     audioBox_->setMinimumWidth(200);
     tr->addWidget(audioBox_);
     tr->addSpacing(14);
-    tr->addWidget(label(QStringLiteral("Untertitel"), "dim", trackRow_));
+    tr->addWidget(label(T("main.track.subtitles"), "dim", trackRow_));
     subBox_ = new QComboBox(trackRow_);
     subBox_->setMinimumWidth(220);
     tr->addWidget(subBox_);
@@ -477,15 +478,15 @@ void MainWindow::buildUi() {
     controls->setSpacing(10);
     repeatBtn_ = new GlowButton(Glyph::Repeat, 36, false, stage);
     repeatBtn_->setCheckable(true);
-    repeatBtn_->setToolTip(QStringLiteral("Wiedergabeliste wiederholen"));
+    repeatBtn_->setToolTip(T("main.btn.repeat_tip"));
     auto* prevBtn = new GlowButton(Glyph::Prev, 46, false, stage);
     auto* stopBtn = new GlowButton(Glyph::Stop, 46, false, stage);
     playBtn_ = new GlowButton(Glyph::Play, 70, true, stage);
     auto* nextBtn = new GlowButton(Glyph::Next, 46, false, stage);
-    prevBtn->setToolTip(QStringLiteral("Zurück (Strg+←)"));
-    stopBtn->setToolTip(QStringLiteral("Stopp (S)"));
-    playBtn_->setToolTip(QStringLiteral("Wiedergabe / Pause (Leertaste)"));
-    nextBtn->setToolTip(QStringLiteral("Weiter (Strg+→)"));
+    prevBtn->setToolTip(T("main.btn.prev_tip"));
+    stopBtn->setToolTip(T("main.btn.stop_tip"));
+    playBtn_->setToolTip(T("main.btn.play_tip"));
+    nextBtn->setToolTip(T("main.btn.next_tip"));
     volume_ = new VolumeDial(stage);
     controls->addWidget(repeatBtn_);
     controls->addStretch();
@@ -529,7 +530,7 @@ void MainWindow::buildUi() {
     auto* rl = new QVBoxLayout(side);
     rl->setContentsMargins(16, 14, 16, 14);
     rl->setSpacing(10);
-    rl->addWidget(label(QStringLiteral("PLAYLIST"), "sectionTitle", side));
+    rl->addWidget(label(T("main.section.playlist"), "sectionTitle", side));
     auto* plHead = new QHBoxLayout;  // own row: the title would be cut off next to all buttons
     plHead->setSpacing(2);
     auto* addBtn = new GlowButton(Glyph::Add, 30, false, side);
@@ -541,15 +542,15 @@ void MainWindow::buildUi() {
     auto* radioBtn = new GlowButton(Glyph::Radio, 30, false, side);
     auto* pcBtn = new GlowButton(Glyph::Pc, 30, false, side);
     auto* screenBtn = new GlowButton(Glyph::Screen, 30, false, side);
-    screenBtn->setToolTip(QStringLiteral("PC-Bildschirm auf den TV spiegeln (Ton: siehe Optionen › Video; im Tray-Menü wählbar)"));
-    radioBtn->setToolTip(QStringLiteral("Internetradio …"));
-    pcBtn->setToolTip(QStringLiteral("PC-Ton auf den TV (alles, was der PC gerade abspielt)"));
-    addBtn->setToolTip(QStringLiteral("Dateien hinzufügen"));
-    folderBtn->setToolTip(QStringLiteral("Ordner hinzufügen"));
-    removeBtn->setToolTip(QStringLiteral("Auswahl entfernen (Entf)"));
-    clearBtn->setToolTip(QStringLiteral("Liste leeren"));
-    loadBtn->setToolTip(QStringLiteral("Playlist laden (.m3u/.m3u8)"));
-    saveBtn->setToolTip(QStringLiteral("Playlist speichern"));
+    screenBtn->setToolTip(T("main.btn.screen_tip"));
+    radioBtn->setToolTip(T("main.radio"));
+    pcBtn->setToolTip(T("main.btn.pc_sound_tip"));
+    addBtn->setToolTip(T("main.btn.add_files_tip"));
+    folderBtn->setToolTip(T("main.add_folder"));
+    removeBtn->setToolTip(T("main.btn.remove_tip"));
+    clearBtn->setToolTip(T("main.btn.clear_tip"));
+    loadBtn->setToolTip(T("main.btn.load_tip"));
+    saveBtn->setToolTip(T("main.save_playlist"));
     for (auto* b : {radioBtn, pcBtn, screenBtn, addBtn, folderBtn, removeBtn, clearBtn, loadBtn, saveBtn}) plHead->addWidget(b);
     plHead->addStretch();
     rl->addLayout(plHead);
@@ -587,10 +588,10 @@ void MainWindow::buildUi() {
     auto* ol = new QVBoxLayout(opts);
     ol->setContentsMargins(0, 6, 0, 0);
     ol->setSpacing(8);
-    ol->addWidget(label(QStringLiteral("SCHNELLZUGRIFF"), "sectionTitle", opts));
-    nightBox_ = new QCheckBox(QStringLiteral("Nachtmodus (Filme: Dialoge lauter, Explosionen leiser)"), opts);
-    normalizeBox_ = new QCheckBox(QStringLiteral("Lautstärkeausgleich (Musik)"), opts);
-    seriesBox_ = new QCheckBox(QStringLiteral("Serienmodus (nächste Folge automatisch)"), opts);
+    ol->addWidget(label(T("main.section.quick"), "sectionTitle", opts));
+    nightBox_ = new QCheckBox(T("main.quick.night"), opts);
+    normalizeBox_ = new QCheckBox(T("main.quick.normalize"), opts);
+    seriesBox_ = new QCheckBox(T("main.quick.series"), opts);
     for (auto* c : {nightBox_, normalizeBox_, seriesBox_}) {
         ol->addWidget(c);
         connect(c, &QCheckBox::toggled, this, [this] {
@@ -602,12 +603,12 @@ void MainWindow::buildUi() {
         });
     }
     auto* btnRow = new QHBoxLayout;
-    auto* optBtn = new QPushButton(QStringLiteral("⚙  Optionen …"), opts);
-    optBtn->setToolTip(QStringLiteral("Alle Einstellungen: Wiedergabe, Video & Untertitel, Netzwerk, Geräte, Cache …"));
-    auto* vizBtn = new QPushButton(QStringLiteral("✦  Visualisierungen …"), opts);
-    vizBtn->setToolTip(QStringLiteral("Effekte, Auflösung und Farben für Musik auf dem Fernseher"));
-    ftvBtn_ = new QPushButton(QStringLiteral("📺  Fire TV …"), opts);
-    ftvBtn_->setToolTip(QStringLiteral("Fernbedienung für den Fire TV Stick an diesem Fernseher (per ADB)"));
+    auto* optBtn = new QPushButton(T("main.btn.options"), opts);
+    optBtn->setToolTip(T("main.btn.options_tip"));
+    auto* vizBtn = new QPushButton(T("main.btn.viz"), opts);
+    vizBtn->setToolTip(T("main.btn.viz_tip"));
+    ftvBtn_ = new QPushButton(T("main.btn.firetv"), opts);
+    ftvBtn_->setToolTip(T("main.btn.firetv_tip"));
     ftvBtn_->setVisible(false);  // shown when the selected TV has a stick (see updateFireTvForTv)
     btnRow->addWidget(optBtn, 1);
     btnRow->addWidget(vizBtn, 1);
@@ -660,31 +661,31 @@ void MainWindow::buildTray() {
     tray_ = new QSystemTrayIcon(makeAppIcon(), this);
     tray_->setToolTip(QStringLiteral("LG Cast"));
     trayMenu_ = new QMenu(this);
-    trayMenu_->addAction(QStringLiteral("LG Cast öffnen"), this, &MainWindow::showAndRaise);
+    trayMenu_->addAction(T("main.tray.open"), this, &MainWindow::showAndRaise);
     trayMenu_->addSeparator();
-    actPlay_ = trayMenu_->addAction(QStringLiteral("Wiedergabe / Pause"), this, [this] { call([c = ctrl_] { c->togglePause(); }); });
-    trayMenu_->addAction(QStringLiteral("Stopp"), this, [this] { stopAll(); });
-    trayMenu_->addAction(QStringLiteral("Weiter"), this, [this] { call([c = ctrl_] { c->next(); }); });
-    trayMenu_->addAction(QStringLiteral("Zurück"), this, [this] { call([c = ctrl_] { c->prev(); }); });
+    actPlay_ = trayMenu_->addAction(T("main.tray.play_pause"), this, [this] { call([c = ctrl_] { c->togglePause(); }); });
+    trayMenu_->addAction(T("main.tray.stop"), this, [this] { stopAll(); });
+    trayMenu_->addAction(T("main.tray.next"), this, [this] { call([c = ctrl_] { c->next(); }); });
+    trayMenu_->addAction(T("main.tray.prev"), this, [this] { call([c = ctrl_] { c->prev(); }); });
     trayMenu_->addSeparator();
-    actNight_ = trayMenu_->addAction(QStringLiteral("Nachtmodus"));
+    actNight_ = trayMenu_->addAction(T("main.tray.night"));
     actNight_->setCheckable(true);
-    trayMenu_->addAction(QStringLiteral("Internetradio …"), this, &MainWindow::openRadioDialog);
-    trayMenu_->addAction(QStringLiteral("PC-Ton auf den TV"), this, &MainWindow::playPcSound);
-    trayMenu_->addAction(QStringLiteral("Handy-Ton auf den TV"), this, &MainWindow::playPhoneSound);
-    trayMenu_->addAction(QStringLiteral("Fire-TV-Fernbedienung …"), this, [this] { openFireTv(); });
-    trayMenu_->addAction(QStringLiteral("Fire TV einrichten …"), this, [this] { openFireTvSetup(0); });
-    trayMenu_->addAction(QStringLiteral("Handy koppeln …"), this, [this] {
+    trayMenu_->addAction(T("main.radio"), this, &MainWindow::openRadioDialog);
+    trayMenu_->addAction(T("main.tray.pc_sound"), this, &MainWindow::playPcSound);
+    trayMenu_->addAction(T("main.tray.phone_sound"), this, &MainWindow::playPhoneSound);
+    trayMenu_->addAction(T("main.tray.firetv_remote"), this, [this] { openFireTv(); });
+    trayMenu_->addAction(T("main.tray.firetv_setup"), this, [this] { openFireTvSetup(0); });
+    trayMenu_->addAction(T("main.tray.pair_phone"), this, [this] {
         if (phoneAudio_) phoneAudio_->startPairing();
     });
     {
-        QMenu* sm = trayMenu_->addMenu(QStringLiteral("Bildschirm spiegeln"));
-        sm->addAction(QStringLiteral("mit Ton"), this, [this] { mirrorScreen(1); });
-        sm->addAction(QStringLiteral("ohne Ton"), this, [this] { mirrorScreen(0); });
+        QMenu* sm = trayMenu_->addMenu(T("main.mirror"));
+        sm->addAction(T("main.tray.mirror_sound"), this, [this] { mirrorScreen(1); });
+        sm->addAction(T("main.tray.mirror_nosound"), this, [this] { mirrorScreen(0); });
     }
-    trayMenu_->addAction(QStringLiteral("Visualisierungen …"), this, &MainWindow::openVizDialog);
-    trayMenu_->addAction(QStringLiteral("Optionen …"), this, [this] { openOptions(); });
-    trayMenu_->addAction(QStringLiteral("Beenden"), this, &MainWindow::quitApp);
+    trayMenu_->addAction(T("main.tray.viz"), this, &MainWindow::openVizDialog);
+    trayMenu_->addAction(T("main.tray.options"), this, [this] { openOptions(); });
+    trayMenu_->addAction(T("main.tray.quit"), this, &MainWindow::quitApp);
     tray_->setContextMenu(trayMenu_);
     connect(actNight_, &QAction::toggled, this, [](bool on) {
         AppSettings st = AppSettings::load();
@@ -807,8 +808,8 @@ void MainWindow::applySettings(const AppSettings& st) {
 void MainWindow::askPairCode(const QString& name, const QString& ip) {
     showAndRaise();
     bool ok = false;
-    const QString code = QInputDialog::getText(this, QStringLiteral("Koppeln – %1").arg(name),
-                                               QStringLiteral("Der Fernseher zeigt jetzt einen Kopplungscode.\nBitte hier eingeben:"),
+    const QString code = QInputDialog::getText(this, T("main.pair.title").arg(name),
+                                               T("main.pair.prompt"),
                                                QLineEdit::Normal, QString(), &ok)
                              .trimmed();
     if (!ok || code.isEmpty()) return;
@@ -953,20 +954,20 @@ void MainWindow::onResumeOffer(int index, const QString& path, double position, 
     resumeBox_ = box;
     box->setAttribute(Qt::WA_DeleteOnClose);
     box->setIcon(QMessageBox::Question);
-    box->setWindowTitle(QStringLiteral("Weiterschauen – LG Cast"));
+    box->setWindowTitle(T("main.resume.title"));
     box->setText(QStringLiteral("<b>%1</b>").arg(name.toHtmlEscaped()));
-    box->setInformativeText(duration > 0 ? QStringLiteral("Du warst bei %1 von %2 (%3 %).")
+    box->setInformativeText(duration > 0 ? T("main.resume.at_of")
                                                .arg(at, QString::fromStdString(lgcast::fmt_time(duration)))
                                                .arg(int(position / duration * 100))
-                                         : QStringLiteral("Du warst bei %1.").arg(at));
+                                         : T("main.resume.at").arg(at));
     auto* cont = box->addButton(QString(), QMessageBox::AcceptRole);
-    auto* fresh = box->addButton(QStringLiteral("Von vorne"), QMessageBox::RejectRole);
+    auto* fresh = box->addButton(T("main.resume.restart"), QMessageBox::RejectRole);
     box->setDefaultButton(cont);
     box->setEscapeButton(fresh);
     // nobody at the PC (sofa, remote): continue automatically after the countdown
     auto* countdown = new QTimer(box);
     auto left = std::make_shared<int>(15);
-    auto label = [cont, at, left] { cont->setText(QStringLiteral("▶ Ab %1 fortsetzen (%2)").arg(at).arg(*left)); };
+    auto label = [cont, at, left] { cont->setText(T("main.resume.continue").arg(at).arg(*left)); };
     label();
     connect(countdown, &QTimer::timeout, box, [cont, left, label] {
         if (--*left <= 0) cont->click();
@@ -981,7 +982,7 @@ void MainWindow::onResumeOffer(int index, const QString& path, double position, 
     });
     box->open();
     if (tray_ && !isVisible())
-        tray_->showMessage(QStringLiteral("Weiterschauen"), name + QStringLiteral(" – geht in 15 s bei ") + at + QStringLiteral(" weiter"),
+        tray_->showMessage(T("main.resume.tray_title"), T("main.resume.tray_text").arg(name, at),
                            QSystemTrayIcon::Information, 5000);
 }
 
@@ -992,7 +993,7 @@ void MainWindow::onNowPlaying(const QString& path, const QString& info, int kind
     const bool viz = mode == int(lgcast::Mode::Visualize);
     nowTitle_->setText(title);
     nowInfo_->setText(info);
-    tv_->setBadge(viz ? QStringLiteral("VISUALISIERUNG") : live ? QStringLiteral("LIVE-ENCODING") : QStringLiteral("DIREKT"), live);
+    tv_->setBadge(viz ? T("main.badge.viz") : live ? T("main.badge.live") : T("main.badge.direct"), live);
     tv_->setEqualizer(!viz);
     if (!viz) {
         mirror_->stop();
@@ -1000,7 +1001,22 @@ void MainWindow::onNowPlaying(const QString& path, const QString& info, int kind
     }
     tv_->setKindGlyph(kind == 0 ? Glyph::Photo : kind == 2 ? Glyph::Music : Glyph::Film);
     timeline_->setLive(live);
-    if (tray_) tray_->setToolTip(QStringLiteral("LG Cast – ") + title);
+    if (tray_) tray_->setToolTip(T("main.tray.tip_playing").arg(title));
+    // internet radio: follow the stream's titles
+    if (lgcast::is_live_source(path.toStdString()) && path.startsWith(QLatin1String("http"), Qt::CaseInsensitive)) {
+        if (!icy_ || icyPath_ != path) {
+            station_ = title;
+            icyPath_ = path;
+            icy_ = std::make_unique<lgcast::IcyWatcher>();
+            icy_->start(path.toStdString(), [this](const std::string& t) {
+                const QString q = QString::fromStdString(t);
+                QMetaObject::invokeMethod(this, [this, q] { onStreamTitle(q); });
+            });
+        }
+    } else {
+        icy_.reset();
+        icyPath_.clear();
+    }
     bool samePath = path == currentPath_;
     currentPath_ = path;
     currentKind_ = kind;
@@ -1011,6 +1027,33 @@ void MainWindow::onNowPlaying(const QString& path, const QString& info, int kind
         mpris_->setTrack(title, path, kind == 0 ? -1 : duration, QString());
         if (!viz && !lgcast::is_live_source(path.toStdString())) startPreviews(path, kind, duration);
     }
+}
+
+void MainWindow::onStreamTitle(const QString& streamTitle) {
+    if (!icy_) return;
+    const auto [artist, song] = lgcast::split_artist_title(streamTitle.toStdString());
+    const QString shown = artist.empty() ? QString::fromStdString(song)
+                                         : QString::fromStdString(artist) + QStringLiteral(" – ") + QString::fromStdString(song);
+    nowTitle_->setText(shown);
+    nowInfo_->setText(station_);
+    if (tray_) tray_->setToolTip(T("main.tray.tip_playing").arg(shown));
+    mpris_->setTrack(shown, icyPath_, -1, QString());
+    if (artist.empty()) return;
+    // album, year, genre: from the cache, or online if allowed (Visualization options)
+    const bool online = VizConfig::load().songInfoOnline;
+    const QString path = icyPath_;
+    std::thread([this, artist = artist, song = song, online, shown, path, station = station_] {
+        const auto info = lgcast::song_info(artist, song, online);
+        if (!info) return;
+        QStringList parts{station};
+        if (!info->album.empty()) parts << QString::fromStdString(info->album) + (info->year ? QStringLiteral(" (%1)").arg(info->year) : QString());
+        else if (info->year) parts << QString::number(info->year);
+        if (!info->genre.empty()) parts << QString::fromStdString(info->genre);
+        const QString line = parts.join(QStringLiteral(" · "));
+        QMetaObject::invokeMethod(this, [this, line, shown, path] {
+            if (icyPath_ == path && nowTitle_->text() == shown) nowInfo_->setText(line);  // still this song
+        });
+    }).detach();
 }
 
 void MainWindow::startPreviews(const QString& path, int kind, double duration) {
@@ -1050,6 +1093,10 @@ void MainWindow::onStatus(const QString& state, double pos, double dur, int volu
                        : state == "PAUSED_PLAYBACK" ? TvScreen::State::Paused
                                                     : TvScreen::State::Idle;
     tv_->setState(ts);
+    if (icy_ && (state == QLatin1String("STOPPED") || state == QLatin1String("OFFLINE") || state == QLatin1String("NO_MEDIA_PRESENT"))) {
+        icy_.reset();  // the radio is off: no more listening to its titles
+        icyPath_.clear();
+    }
     if (!timeline_->dragging()) timeline_->setTimes(currentKind_ == 0 ? -1 : pos, currentKind_ == 0 ? -1 : dur);
     if (vizPlaying_) {
         bool active = playing || state == QLatin1String("PAUSED_PLAYBACK") || state == QLatin1String("LOADING");
@@ -1121,15 +1168,15 @@ void MainWindow::pushVizConfig() {
 // ---------------------------------------------------------- playlist I/O ---
 
 void MainWindow::addFilesDialog() {
-    QStringList f = QFileDialog::getOpenFileNames(this, QStringLiteral("Medien hinzufügen"), QSettings().value("ui/lastDir").toString(),
-                                                  QStringLiteral("Medien (%1);;Alle Dateien (*)").arg(kMediaFilter.join(' ')));
+    QStringList f = QFileDialog::getOpenFileNames(this, T("main.dialog.add_media"), QSettings().value("ui/lastDir").toString(),
+                                                  T("main.dialog.media_filter").arg(kMediaFilter.join(' ')));
     if (f.isEmpty()) return;
     QSettings().setValue("ui/lastDir", QFileInfo(f.first()).absolutePath());
     call([c = ctrl_, f] { c->addFiles(f); });
 }
 
 void MainWindow::addFolderDialog() {
-    QString d = QFileDialog::getExistingDirectory(this, QStringLiteral("Ordner hinzufügen"), QSettings().value("ui/lastDir").toString());
+    QString d = QFileDialog::getExistingDirectory(this, T("main.add_folder"), QSettings().value("ui/lastDir").toString());
     if (d.isEmpty()) return;
     QSettings().setValue("ui/lastDir", d);
     call([c = ctrl_, d] { c->addFiles({d}); });
@@ -1137,16 +1184,16 @@ void MainWindow::addFolderDialog() {
 
 void MainWindow::savePlaylist() {
     if (files_.isEmpty()) {
-        onMessage(QStringLiteral("Die Liste ist leer"), true);
+        onMessage(T("main.msg.list_empty"), true);
         return;
     }
-    QString path = QFileDialog::getSaveFileName(this, QStringLiteral("Playlist speichern"),
+    QString path = QFileDialog::getSaveFileName(this, T("main.save_playlist"),
                                                 QSettings().value("ui/lastDir").toString() + "/playlist.m3u8",
-                                                QStringLiteral("Playlist (*.m3u8 *.m3u)"));
+                                                T("main.dialog.playlist_filter"));
     if (path.isEmpty()) return;
     QFile f(path);
     if (!f.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
-        onMessage(QStringLiteral("Kann nicht speichern: ") + path, true);
+        onMessage(T("main.msg.cannot_save").arg(path), true);
         return;
     }
     QTextStream ts(&f);
@@ -1157,7 +1204,7 @@ void MainWindow::savePlaylist() {
         ts << "#EXTINF:-1," << (live ? QString::fromStdString(lgcast::display_name(e)) : QFileInfo(file).completeBaseName()) << "\n"
            << (live ? QString::fromStdString(lgcast::live_url(e)) : file) << "\n";
     }
-    onMessage(QStringLiteral("Playlist gespeichert: ") + QFileInfo(path).fileName(), false);
+    onMessage(T("main.msg.saved").arg(QFileInfo(path).fileName()), false);
 }
 
 void MainWindow::openRadioDialog() {
@@ -1189,8 +1236,8 @@ void MainWindow::updateFireTvForTv(bool selectStick) {
     const QString use = !linked.isEmpty() ? linked : unknown;
     ftvForTv_ = use;
     ftvBtn_->setVisible(!use.isEmpty());
-    ftvBtn_->setToolTip(linked.isEmpty() ? QStringLiteral("Fernbedienung für einen Fire TV Stick (noch keinem Fernseher zugeordnet)")
-                                         : QStringLiteral("Fernbedienung für den Fire TV Stick an %1").arg(tv));
+    ftvBtn_->setToolTip(linked.isEmpty() ? T("main.btn.firetv_unassigned_tip")
+                                         : T("main.btn.firetv_at_tip").arg(tv));
     if (selectStick && !use.isEmpty() && use != ftv_->ip()) ftv_->select(use);  // TV 1 → stick 1, TV 2 → stick 2
     // the phone remote shows the Fire TV tab only for a stick at this TV (or an unassigned one)
     QVariantList apps;
@@ -1241,14 +1288,14 @@ void MainWindow::playPhoneSound() {
 void MainWindow::playPcSound() {
     // everything the PC plays, captured from the default output (PulseAudio/PipeWire monitor)
     call([c = ctrl_] { c->setFiles({QStringLiteral("pulse:default")}, true); });
-    onMessage(QStringLiteral("PC-Ton läuft auf dem TV – einige Sekunden Verzögerung (der Fernseher puffert). Tipp: PC-Lautsprecher stumm schalten."), false);
+    onMessage(T("main.msg.pc_sound"), false);
 }
 
 void MainWindow::stopAll() {
     if (currentPath_ == QLatin1String("phone:") && phoneAudio_ && phoneAudio_->active()) phoneSuppressed_ = true;
     if (miracast_ && miracast_->state() != QProcess::NotRunning) {
         miracast_->terminate();  // the helper ends the Miracast session properly (teardown, Wi-Fi Direct off)
-        onMessage(QStringLiteral("Bildschirm-Spiegelung (Miracast) wird beendet"), false);
+        onMessage(T("main.msg.miracast_stopping"), false);
     }
     call([c = ctrl_] { c->stopPlayback(); });
 }
@@ -1260,12 +1307,12 @@ void MainWindow::withScreenPermission(const std::function<void()>& then) {
         then();
         return;
     }
-    onMessage(QStringLiteral("Bitte im Dialog den Bildschirm auswählen, der gespiegelt werden soll …"), false);
+    onMessage(T("main.msg.choose_screen"), false);
     auto* proc = new QProcess(this);
     connect(proc, &QProcess::finished, this, [this, proc, then](int code) {
         proc->deleteLater();
         if (code == 0) then();
-        else onMessage(QStringLiteral("Keine Bildschirm-Freigabe erhalten"), true);
+        else onMessage(T("main.msg.no_screen_permission"), true);
     });
     proc->start(QCoreApplication::applicationDirPath() + QStringLiteral("/lgcast-capture"), {QStringLiteral("--setup")});
 }
@@ -1274,7 +1321,7 @@ void MainWindow::mirrorScreen(int audio) {
     const AppSettings st = AppSettings::load();
     const bool withSound = audio < 0 ? st.screenAudio : audio == 1;
     if (miracast_ && miracast_->state() != QProcess::NotRunning) {
-        onMessage(QStringLiteral("Der Bildschirm wird schon gespiegelt (Miracast)"), false);
+        onMessage(T("main.msg.already_mirroring"), false);
         return;
     }
     withScreenPermission([this, st, withSound] {
@@ -1288,8 +1335,8 @@ void MainWindow::mirrorViaDlna(bool withSound) {
         c->setScreenAudio(withSound);
         c->setFiles({QStringLiteral("screen:")}, true);
     });
-    onMessage(withSound ? QStringLiteral("Bildschirm wird per DLNA gespiegelt (mit Ton) – ca. 7 s Verzögerung")
-                        : QStringLiteral("Bildschirm wird per DLNA gespiegelt (ohne Ton) – ca. 7 s Verzögerung"), false);
+    onMessage(withSound ? T("main.msg.dlna_mirror_sound")
+                        : T("main.msg.dlna_mirror_nosound"), false);
 }
 
 void MainWindow::startMiracast(bool withSound, bool fallbackToDlna) {
@@ -1298,7 +1345,7 @@ void MainWindow::startMiracast(bool withSound, bool fallbackToDlna) {
     if (tvName.isEmpty()) tvName = QSettings().value("device/name").toString();
     if (tvName.isEmpty()) {
         if (fallbackToDlna) mirrorViaDlna(withSound);
-        else onMessage(QStringLiteral("Kein Fernseher ausgewählt"), true);
+        else onMessage(T("main.msg.no_tv"), true);
         return;
     }
     call([c = ctrl_] { c->stopPlayback(); });  // the TV switches over to Miracast
@@ -1312,18 +1359,18 @@ void MainWindow::startMiracast(bool withSound, bool fallbackToDlna) {
             miracastOut_.remove(0, nl + 1);
             if (!line.startsWith(QLatin1String("STATUS: "))) continue;
             const QString st = line.mid(8);
-            if (st.startsWith(QLatin1String("FEHLER "))) onMessage(QStringLiteral("Miracast: ") + st.mid(7), true);
+            if (st.startsWith(QLatin1String("FEHLER "))) onMessage(T("main.miracast.status").arg(st.mid(7)), true);
             else if (st.startsWith(QLatin1String("ENDE"))) continue;
             else if (st.startsWith(QLatin1String("SPIEGELT"))) {
-                nowTitle_->setText(QStringLiteral("PC-Bildschirm (Miracast)"));
-                nowInfo_->setText(st.mid(9) + QStringLiteral(" · ca. 1–1,5 s Verzögerung"));
+                nowTitle_->setText(T("main.miracast.title"));
+                nowInfo_->setText(T("main.miracast.info").arg(st.mid(9)));
                 tv_->setBadge(QStringLiteral("MIRACAST"), true);
-                if (tray_) tray_->setToolTip(QStringLiteral("LG Cast – spiegelt den Bildschirm (Miracast)"));
-                onMessage(QStringLiteral("Bildschirm wird per Miracast gespiegelt"), false);
+                if (tray_) tray_->setToolTip(T("main.miracast.tray_tip"));
+                onMessage(T("main.miracast.mirroring"), false);
             } else {
-                onMessage(QStringLiteral("Miracast: ") + st, false);
-                if (st.contains(QLatin1String("bestätigen")) && tray_ && !isVisible())
-                    tray_->showMessage(QStringLiteral("Bildschirm spiegeln"), QStringLiteral("Bitte die Verbindung am Fernseher bestätigen"),
+                onMessage(T("main.miracast.status").arg(st), false);
+                if (st.contains(T("capture.miracast.connecting"))  /* lgcast-miracast uses the same language */ && tray_ && !isVisible())
+                    tray_->showMessage(T("main.mirror"), T("main.miracast.confirm_on_tv"),
                                        QSystemTrayIcon::Information, 8000);
             }
         }
@@ -1335,12 +1382,12 @@ void MainWindow::startMiracast(bool withSound, bool fallbackToDlna) {
         // 10 = no Wi-Fi Direct card, 12 = TV not found via Wi-Fi Direct: not available → DLNA instead
         // (13/14 – refused or not confirmed on the TV – was the user's choice: no fallback)
         if (fallbackToDlna && (code == 10 || code == 12)) {
-            onMessage(QStringLiteral("Miracast nicht verfügbar – spiegele per DLNA"), false);
+            onMessage(T("main.miracast.unavailable"), false);
             mirrorViaDlna(withSound);
         } else if (code == 0 || code == 15) {
-            nowTitle_->setText(QStringLiteral("Nichts in Wiedergabe"));
+            nowTitle_->setText(T("main.now.nothing"));
             nowInfo_->clear();
-            onMessage(QStringLiteral("Bildschirm-Spiegelung beendet"), false);
+            onMessage(T("main.miracast.ended"), false);
         }
     });
     const AppSettings st = AppSettings::load();
@@ -1348,12 +1395,12 @@ void MainWindow::startMiracast(bool withSound, bool fallbackToDlna) {
                      {QStringLiteral("--name"), tvName, QStringLiteral("--audio"), withSound ? QStringLiteral("1") : QStringLiteral("0"),
                       QStringLiteral("--encoder"), st.encoder, QStringLiteral("--find-seconds"),
                       fallbackToDlna ? QStringLiteral("12") : QStringLiteral("30")});
-    onMessage(QStringLiteral("Miracast: verbinde mit %1 …").arg(tvName), false);
+    onMessage(T("main.miracast.connecting").arg(tvName), false);
 }
 
 void MainWindow::loadPlaylist() {
-    QString path = QFileDialog::getOpenFileName(this, QStringLiteral("Playlist laden"), QSettings().value("ui/lastDir").toString(),
-                                                QStringLiteral("Playlist (*.m3u8 *.m3u)"));
+    QString path = QFileDialog::getOpenFileName(this, T("main.dialog.load_playlist"), QSettings().value("ui/lastDir").toString(),
+                                                T("main.dialog.playlist_filter"));
     if (path.isEmpty()) return;
     QFile f(path);
     if (!f.open(QIODevice::ReadOnly)) return;

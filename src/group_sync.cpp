@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 Patrick Baumgartner
 #include "group_sync.hpp"
+#include "i18n.hpp"
 #include "renderer.hpp"
 
 #include <algorithm>
@@ -93,13 +94,13 @@ SyncReport sync_group(const std::vector<DeviceInfo>& tvs, double tolerance, int 
     rep.lag.assign(tvs.size(), -1);
     for (int round = 0; round <= max_rounds; ++round) {
         auto start = measure_all(tvs, cancel);
-        if (cancel && *cancel) { rep.note = "abgebrochen"; return rep; }
+        if (cancel && *cancel) { rep.note = i18n::tr("core.sync.cancelled"); return rep; }
         // the TV that started last is the reference: the others are ahead and wait for it
         double latest = -1e18;
         int measured = 0;
         for (auto& s : start) if (s) { latest = std::max(latest, *s); ++measured; }
         if (measured < 2) {
-            rep.note = "Synchronisation nicht möglich – die Fernseher melden keine laufende Position";
+            rep.note = i18n::tr("core.sync.impossible");
             return rep;
         }
         double earliest = latest;
@@ -154,10 +155,10 @@ SyncReport sync_group(const std::vector<DeviceInfo>& tvs, double tolerance, int 
     double maxLead = 0;
     for (double l : rep.lag) maxLead = std::max(maxLead, l);
     for (double& l : rep.lag) if (l >= 0) l = maxLead - l;
-    char b[160];
-    if (rep.ok) std::snprintf(b, sizeof b, "Synchron: %zu Geräte, Abweichung %.2f s", tvs.size(), rep.spread);
-    else std::snprintf(b, sizeof b, "Nicht ganz synchron: Abweichung %.2f s", rep.spread);
-    rep.note = b;
+    char b[32];
+    std::snprintf(b, sizeof b, "%.2f", rep.spread);
+    rep.note = rep.ok ? i18n::fmt("core.sync.synced", {std::to_string(tvs.size()), b})
+                      : i18n::fmt("core.sync.not_synced", {b});
     return rep;
 }
 

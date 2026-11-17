@@ -2,6 +2,7 @@
 // Copyright 2026 Patrick Baumgartner
 #include "pluginui.hpp"
 
+#include "i18n_qt.hpp"
 #include "theme.hpp"
 
 #include <QCheckBox>
@@ -39,6 +40,22 @@ const pl::Extension* findExt(const QString& key) {
     return nullptr;
 }
 bool needsRestart(uint32_t type) { return type == LG_EXT_MEDIA_FILTER; }
+// texts of plugins in the chosen language: "<plugin id>.name", "<plugin id>/<ext id>.name", "<…>/<param id>.label" …,
+// with the plugin's own text as fallback
+QString pluginName(const pl::Plugin& p) { return T(p.id + ".name", p.name); }
+QString pluginDescription(const pl::Plugin& p) { return T(p.id + ".description", p.description); }
+QString extName(const pl::Extension& x) { return T(x.key + ".name", x.name); }
+QString extDescription(const pl::Extension& x) { return T(x.key + ".description", x.description); }
+QString paramLabel(const pl::Param& p) { return T(p.key + ".label", p.label); }
+QString paramDescription(const pl::Param& p) { return T(p.key + ".description", p.description); }
+QString paramUnit(const pl::Param& p) { return T(p.key + ".unit", p.unit); }
+QStringList paramChoices(const pl::Param& p) {
+    QStringList own;
+    for (const auto& c : p.choices) own << qs(c);
+    QStringList l = T(p.key + ".choices", own.join(QLatin1Char('|')).toStdString()).split(QLatin1Char('|'));
+    return l.size() == own.size() ? l : own;  // a translation with a different count would shift the values
+}
+
 bool hasMainParams(const pl::Extension& x) {
     for (const auto& q : x.params)
         if (q.flags & LG_PARAM_MAIN_WINDOW) return true;
@@ -48,25 +65,27 @@ bool hasMainParams(const pl::Extension& x) {
 }  // namespace
 
 QString paramText(const pl::Param& p, float v) {
-    if (p.kind == LG_PARAM_SWITCH) return v > 0.5f ? QStringLiteral("an") : QStringLiteral("aus");
+    if (p.kind == LG_PARAM_SWITCH) return v > 0.5f ? T("plugins.value.on") : T("plugins.value.off");
     if (p.kind == LG_PARAM_CHOICE) {
         const int i = int(std::lround(v));
-        return i >= 0 && i < int(p.choices.size()) ? qs(p.choices[size_t(i)]) : QString::number(i);
+        const QStringList choices = paramChoices(p);
+        return i >= 0 && i < choices.size() ? choices[i] : QString::number(i);
     }
-    QString t = QLocale(QLocale::German).toString(double(v), 'f', p.decimals);
+    QString t = QLocale(QString::fromStdString(lgcast::i18n::current()))  // decimal separator of the chosen language
+                    .toString(double(v), 'f', p.decimals);
     if (p.min < 0 && v > 0) t.prepend('+');
-    if (!p.unit.empty()) t += (p.unit == "×" ? "" : " ") + qs(p.unit);
+    if (!p.unit.empty()) t += (p.unit == "×" ? QString() : QStringLiteral(" ")) + paramUnit(p);
     return t;
 }
 
 QWidget* paramEditor(const pl::Param& p, QWidget* parent, const std::function<void(float)>& onChange, bool vertical) {
     const float v = pl::param_value(p);
     auto* w = new QWidget(parent);
-    if (!p.description.empty()) w->setToolTip(qs(p.description));
+    if (!p.description.empty()) w->setToolTip(paramDescription(p));
     if (p.kind == LG_PARAM_SWITCH) {
         auto* l = new QHBoxLayout(w);
         l->setContentsMargins(0, 0, 0, 0);
-        auto* cb = new QCheckBox(qs(p.label), w);
+        auto* cb = new QCheckBox(paramLabel(p), w);
         cb->setChecked(v > 0.5f);
         QObject::connect(cb, &QCheckBox::toggled, w, [onChange](bool on) { onChange(on ? 1.f : 0.f); });
         l->addWidget(cb);
@@ -75,9 +94,9 @@ QWidget* paramEditor(const pl::Param& p, QWidget* parent, const std::function<vo
     if (p.kind == LG_PARAM_CHOICE) {
         auto* l = new QHBoxLayout(w);
         l->setContentsMargins(0, 0, 0, 0);
-        l->addWidget(new QLabel(qs(p.label), w));
+        l->addWidget(new QLabel(paramLabel(p), w));
         auto* box = new QComboBox(w);
-        for (const auto& c : p.choices) box->addItem(qs(c));
+        for (const auto& c : paramChoices(p)) box->addItem(c);
         box->setCurrentIndex(int(std::lround(v)));
         QObject::connect(box, &QComboBox::activated, w, [onChange](int i) { onChange(float(i)); });
         l->addWidget(box, 1);
@@ -96,7 +115,7 @@ QWidget* paramEditor(const pl::Param& p, QWidget* parent, const std::function<vo
         l->setContentsMargins(0, 0, 0, 0);
         l->setSpacing(4);
         val->setAlignment(Qt::AlignHCenter);
-        auto* name = new QLabel(qs(p.label), w);
+        auto* name = new QLabel(paramLabel(p), w);
         name->setAlignment(Qt::AlignHCenter);
         name->setObjectName(QStringLiteral("dim"));
         sl->setMinimumHeight(150);
@@ -106,7 +125,7 @@ QWidget* paramEditor(const pl::Param& p, QWidget* parent, const std::function<vo
     } else {
         auto* l = new QHBoxLayout(w);
         l->setContentsMargins(0, 0, 0, 0);
-        auto* name = new QLabel(qs(p.label), w);
+        auto* name = new QLabel(paramLabel(p), w);
         name->setMinimumWidth(130);
         l->addWidget(name);
         l->addWidget(sl, 1);
@@ -129,7 +148,7 @@ PluginsPage::PluginsPage(QWidget* parent) : QWidget(parent) {
     root->setSpacing(10);
     auto* split = new QSplitter(Qt::Horizontal, this);
     tree_ = new QTreeWidget(split);
-    tree_->setHeaderLabels({QStringLiteral("Plugin"), QStringLiteral("Art"), QStringLiteral("Version")});
+    tree_->setHeaderLabels({T("plugins.col.plugin"), T("plugins.col.type"), T("plugins.col.version")});
     tree_->setRootIsDecorated(true);
     tree_->header()->setSectionResizeMode(0, QHeaderView::Stretch);
     tree_->header()->setSectionResizeMode(1, QHeaderView::ResizeToContents);
@@ -171,12 +190,12 @@ PluginsPage::PluginsPage(QWidget* parent) : QWidget(parent) {
     root->addWidget(note_);
 
     auto* row = new QHBoxLayout;
-    auto* userDir = new QPushButton(QStringLiteral("Eigener Plugin-Ordner …"), this);
-    userDir->setToolTip(QStringLiteral("Plugins hier hineinlegen (ohne Administratorrechte): ") + qs(pl::user_dir()));
+    auto* userDir = new QPushButton(T("plugins.btn.user_dir"), this);
+    userDir->setToolTip(T("plugins.btn.user_dir_tip").arg(qs(pl::user_dir())));
     connect(userDir, &QPushButton::clicked, this, [] { QDesktopServices::openUrl(QUrl::fromLocalFile(qs(pl::user_dir()))); });
     row->addWidget(userDir);
     if (!pl::app_dirs().empty()) {
-        auto* appDir = new QPushButton(QStringLiteral("Mitgelieferte Plugins …"), this);
+        auto* appDir = new QPushButton(T("plugins.btn.app_dir"), this);
         appDir->setToolTip(qs(pl::app_dirs().front()));
         connect(appDir, &QPushButton::clicked, this, [] { QDesktopServices::openUrl(QUrl::fromLocalFile(qs(pl::app_dirs().front()))); });
         row->addWidget(appDir);
@@ -202,8 +221,7 @@ PluginsPage::PluginsPage(QWidget* parent) : QWidget(parent) {
         }
         fill();
         showDetails();
-        if (later) note_->setText(QStringLiteral("Visualisierungen und Themes sind sofort in den Auswahllisten – eine laufende "
-                                                 "Visualisierung am Fernseher bekommt sie beim nächsten Titel."));
+        if (later) note_->setText(T("plugins.note.later"));
         emit changed(restart);
     });
     fill();
@@ -223,20 +241,20 @@ void PluginsPage::fill() {
     tree_->clear();
     for (const auto& p : pl::all()) {
         auto* it = new QTreeWidgetItem(tree_);
-        it->setText(0, qs(p.name));
-        it->setText(1, p.user ? QStringLiteral("eigenes") : QStringLiteral("mitgeliefert"));
+        it->setText(0, pluginName(p));
+        it->setText(1, p.user ? T("plugins.origin.own") : T("plugins.origin.shipped"));
         it->setText(2, qs(p.version));
         it->setData(0, Qt::UserRole, qs(p.id));
         const bool usable = p.loaded && !p.shadowed;
         if (usable) it->setCheckState(0, p.enabled ? Qt::Checked : Qt::Unchecked);
         else {
             it->setForeground(0, QColor(160, 160, 160));
-            it->setText(1, p.shadowed ? QStringLiteral("überdeckt") : QStringLiteral("Fehler"));
+            it->setText(1, p.shadowed ? T("plugins.state.shadowed") : T("plugins.state.error"));
         }
         if (qs(p.id) == cur && !select) select = it;
         for (const auto& x : p.ext) {
             auto* c = new QTreeWidgetItem(it);
-            c->setText(0, qs(x.name));
+            c->setText(0, extName(x));
             c->setText(1, QString::fromUtf8(pl::type_name(x.type)));
             c->setData(0, Qt::UserRole, qs(x.key));
             if (usable) {
@@ -266,14 +284,13 @@ void PluginsPage::showDetails() {
     };
     if (const pl::Extension* x = findExt(key)) {
         QString h = QStringLiteral("<h3>%1</h3><p>%2</p><p style='opacity:.7'>%3</p>")
-                        .arg(esc(x->name), esc(x->description), QString::fromUtf8(pl::type_name(x->type)));
+                        .arg(extName(*x).toHtmlEscaped(), extDescription(*x).toHtmlEscaped(), QString::fromUtf8(pl::type_name(x->type)));
         if (x->type == LG_EXT_MEDIA_FILTER)
-            h += QStringLiteral("<p style='opacity:.7'>Eingeschaltet wird umgewandelt, was der Filter betrifft. Änderungen starten die laufende "
-                                "Wiedergabe an derselben Stelle neu.</p>");
-        if (hasMainParams(*x)) h += QStringLiteral("<p style='opacity:.7'>Die Regler gibt es auch im Hauptfenster (unter den Wiedergabe-Knöpfen).</p>");
+            h += QStringLiteral("<p style='opacity:.7'>%1</p>").arg(T("plugins.info.filter_converts"));
+        if (hasMainParams(*x)) h += QStringLiteral("<p style='opacity:.7'>%1</p>").arg(T("plugins.info.main_window"));
         info_->setText(h);
         if (!x->params.empty()) {
-            auto* t = new QLabel(QStringLiteral("EINSTELLUNGEN"), settings_);
+            auto* t = new QLabel(T("plugins.section.settings"), settings_);
             t->setObjectName(QStringLiteral("sectionTitle"));
             settingsLay_->addWidget(t);
         }
@@ -289,27 +306,26 @@ void PluginsPage::showDetails() {
     }
     const pl::Plugin* p = findPlugin(key);
     if (!p) { info_->clear(); return; }
-    QString h = QStringLiteral("<h3>%1</h3>").arg(esc(p->name));
-    if (!p->description.empty()) h += QStringLiteral("<p>%1</p>").arg(esc(p->description));
+    QString h = QStringLiteral("<h3>%1</h3>").arg(pluginName(*p).toHtmlEscaped());
+    if (!p->description.empty()) h += QStringLiteral("<p>%1</p>").arg(pluginDescription(*p).toHtmlEscaped());
     h += QStringLiteral("<table>");
-    h += row(QStringLiteral("Version"), esc(p->version));
-    h += row(QStringLiteral("Autor"), esc(p->author));
-    if (!p->email.empty()) h += row(QStringLiteral("E-Mail"), QStringLiteral("<a href='mailto:%1'>%1</a>").arg(esc(p->email)));
-    if (!p->website.empty()) h += row(QStringLiteral("Webseite"), QStringLiteral("<a href='%1'>%1</a>").arg(esc(p->website)));
-    h += row(QStringLiteral("Veröffentlicht"), esc(p->release_date));
-    h += row(QStringLiteral("Lizenz"), esc(p->license));
-    h += row(QStringLiteral("Kennung"), esc(p->id));
-    h += row(QStringLiteral("Schnittstelle"), p->api ? QString::number(p->api) : QString());
-    h += row(QStringLiteral("Datei"), esc(p->file));
-    h += row(QStringLiteral("Herkunft"), p->user ? QStringLiteral("eigener Plugin-Ordner") : QStringLiteral("mit LG Cast geliefert"));
-    QString state = !p->loaded ? QStringLiteral("<span style='color:#ff6b6b'>nicht geladen: %1</span>").arg(esc(p->error))
-                  : p->shadowed ? QStringLiteral("wird von einem gleichnamigen Plugin im eigenen Ordner ersetzt")
-                  : p->enabled ? QStringLiteral("eingeschaltet") : QStringLiteral("ausgeschaltet");
-    h += row(QStringLiteral("Zustand"), state);
+    h += row(T("plugins.info.version"), esc(p->version));
+    h += row(T("plugins.info.author"), esc(p->author));
+    if (!p->email.empty()) h += row(T("plugins.info.email"), QStringLiteral("<a href='mailto:%1'>%1</a>").arg(esc(p->email)));
+    if (!p->website.empty()) h += row(T("plugins.info.website"), QStringLiteral("<a href='%1'>%1</a>").arg(esc(p->website)));
+    h += row(T("plugins.info.released"), esc(p->release_date));
+    h += row(T("plugins.info.license"), esc(p->license));
+    h += row(T("plugins.info.id"), esc(p->id));
+    h += row(T("plugins.info.api"), p->api ? QString::number(p->api) : QString());
+    h += row(T("plugins.info.file"), esc(p->file));
+    h += row(T("plugins.info.origin"), p->user ? T("plugins.info.origin_user") : T("plugins.info.origin_shipped"));
+    QString state = !p->loaded ? QStringLiteral("<span style='color:#ff6b6b'>%1</span>").arg(T("plugins.info.not_loaded").arg(esc(p->error)))
+                  : p->shadowed ? T("plugins.info.shadowed")
+                  : p->enabled ? T("plugins.info.enabled") : T("plugins.info.disabled");
+    h += row(T("plugins.info.state"), state);
     h += QStringLiteral("</table>");
     if (!p->ext.empty()) {
-        h += QStringLiteral("<p style='opacity:.7'>Enthält %1 Teil(e) – einzeln an- und ausschaltbar, Einstellungen beim jeweiligen Teil.</p>")
-                 .arg(p->ext.size());
+        h += QStringLiteral("<p style='opacity:.7'>%1</p>").arg(T("plugins.info.parts").arg(p->ext.size()));
     }
     info_->setText(h);
 }
@@ -334,14 +350,14 @@ void PluginBar::rebuild() {
     for (const auto& p : pl::all())
         for (const auto& x : p.ext) {
             if (!x.enabled || !hasMainParams(x)) continue;
-            QString text = qs(x.name);
+            QString text = extName(x);
             int mains = 0;
             const pl::Param* only = nullptr;
             for (const auto& q : x.params)
                 if (q.flags & LG_PARAM_MAIN_WINDOW) { ++mains; only = &q; }
             if (mains == 1) text += QStringLiteral("  ") + paramText(*only, pl::param_value(*only));
             auto* b = new QPushButton(QStringLiteral("🎚  ") + text, this);
-            b->setToolTip(qs(x.description) + QStringLiteral("\n(Plugin „%1“)").arg(qs(p.name)));
+            b->setToolTip(extDescription(x) + QStringLiteral("\n") + T("plugins.bar.tip").arg(pluginName(p)));
             const pl::Extension* xp = &x;
             connect(b, &QPushButton::clicked, this, [this, xp, b] { openPanel(xp, b); });
             lay_->addWidget(b);
@@ -357,7 +373,7 @@ void PluginBar::openPanelAt(int index) {
         for (const auto& x : p.ext)
             if (x.enabled && hasMainParams(x) && i++ == index)
                 for (int k = 0; k < lay_->count(); ++k)
-                    if (auto* b = qobject_cast<QPushButton*>(lay_->itemAt(k)->widget()); b && b->text().contains(qs(x.name))) {
+                    if (auto* b = qobject_cast<QPushButton*>(lay_->itemAt(k)->widget()); b && b->text().contains(extName(x))) {
                         openPanel(&x, b);
                         return;
                     }
@@ -374,7 +390,7 @@ void PluginBar::openPanel(const pl::Extension* x, QWidget* anchor) {
                            .arg(th.bgTop.name(), th.bgBottom.name(), th.accent.name()));
     auto* l = new QVBoxLayout(pop);
     l->setContentsMargins(16, 12, 16, 12);
-    auto* t = new QLabel(qs(x->name).toUpper(), pop);
+    auto* t = new QLabel(extName(*x).toUpper(), pop);
     t->setObjectName(QStringLiteral("sectionTitle"));
     l->addWidget(t);
     int sliders = 0;
@@ -400,10 +416,10 @@ void PluginBar::openPanel(const pl::Extension* x, QWidget* anchor) {
     }
     l->addWidget(box);
     auto* row = new QHBoxLayout;
-    auto* hintL = new QLabel(QStringLiteral("Die Wiedergabe startet nach einer Änderung an derselben Stelle neu."), pop);
+    auto* hintL = new QLabel(T("plugins.popup.restart_hint"), pop);
     hintL->setObjectName(QStringLiteral("dim"));
     row->addWidget(hintL, 1);
-    auto* reset = new QPushButton(QStringLiteral("Zurücksetzen"), pop);
+    auto* reset = new QPushButton(T("plugins.popup.reset"), pop);
     connect(reset, &QPushButton::clicked, pop, [this, pop, defaults] {
         for (const auto& [k, v] : defaults) pl::set_param_value(k, v);
         emit changed(true);

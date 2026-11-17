@@ -167,6 +167,7 @@ struct H264Params {
     int gop = 60;
     bool film = false;
     bool low_latency = false;   // live sources: no look-ahead / B-frames in the encoder (~7 s instead of ~14 s to the TV)
+    int ramp_frames = 0;        // x264 only: start at lower quality and ramp up over this many frames (like web video)
     std::string frame_packing;  // x264 only: "3" side-by-side, "4" top-and-bottom
 };
 std::vector<std::string> h264_args(const std::string& encoder, const H264Params& p);

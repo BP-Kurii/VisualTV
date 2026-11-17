@@ -8,6 +8,8 @@
 #include "plugins.hpp"
 #include "ssdp.hpp"
 #include "util.hpp"
+#include "i18n.hpp"
+#include "plugins.hpp"
 
 #include <atomic>
 #include <csignal>
@@ -22,20 +24,7 @@ using namespace lgcast;
 static volatile sig_atomic_t g_quit = 0;
 
 static void usage() {
-    std::puts(
-        "lgcast – Bilder, Videos und Musik auf einen LG-TV (DLNA) streamen\n\n"
-        "  lgcast discover                 Fernseher im Netzwerk suchen\n"
-        "  lgcast info <datei>...          Zeigt, ob direkt abgespielt oder umgewandelt wird\n"
-        "  lgcast play [--tv IP …] [--port N] [--transcode auto|always|never] [--viz [effekt]]\n"
-        "              [--audio N] [--sub N] <datei|ordner>...   Tonspur / Untertitel (1, 2, …)\n"
-        "                                  --viz: Musik als Visualisierung (lgcast-viz --list zeigt Effekte), --3d: in 3D\n"
-        "                                  --tv: IP, Hostname oder Name; ohne Netzwerksuche per IP auch über Subnetz/VPN\n"
-        "                                  mehrmals --tv: auf mehreren Fernsehern gleichzeitig (synchronisiert)\n"
-        "  lgcast stop [--tv IP …]         Wiedergabe am TV beenden\n"
-        "  lgcast plugins                  Gefundene Plugins, ihre Teile und Plugin-Ordner\n"
-        "  lgcast remote <IP> detect | show-code | pair <code> | screenshot <datei.jpg> <code>\n"
-        "                    | off <code> | wake [MAC] | mac     Fernsteuerung / Ein-Ausschalten\n\n"
-        "Die grafische Oberfläche ist 'lgcast-gui'.");
+    std::puts(i18n::tr("cli.usage"));
 }
 
 // --tv: IP / host name / description URL → asked directly (works without network search, e.g. other subnet
@@ -67,13 +56,13 @@ static int remote_cmd(int argc, char** argv) {
     const std::string ip = argv[2], what = argv[3], arg = argc > 4 ? argv[4] : "", arg2 = argc > 5 ? argv[5] : "";
     if (what == "detect") {
         RemoteInfo r = detect_remote(ip);
-        std::printf("Art: %s · Kopplung nötig: %s · Ausschalten: %s · MAC: %s\n",
-                    r.kind == RemoteKind::None ? "keine Fernsteuerung gefunden" : remote_kind_name(r.kind).c_str(),
-                    r.needs_pairing ? "ja" : "nein", r.can_power_off ? "ja" : "nein", mac_for_ip(ip).c_str());
+        std::puts(i18n::fmt("cli.remote.detect", {r.kind == RemoteKind::None ? i18n::tr("cli.remote.none") : remote_kind_name(r.kind),
+                                                  i18n::tr(r.needs_pairing ? "cli.yes" : "cli.no"),
+                                                  i18n::tr(r.can_power_off ? "cli.yes" : "cli.no"), mac_for_ip(ip)}).c_str());
         return r.kind == RemoteKind::None ? 1 : 0;
     }
     if (what == "show-code") return netcast_show_key(ip) ? 0 : 1;
-    if (what == "pair") { bool ok = netcast_pair(ip, arg); std::puts(ok ? "gekoppelt" : "Code abgelehnt"); return ok ? 0 : 1; }
+    if (what == "pair") { bool ok = netcast_pair(ip, arg); std::puts(i18n::tr(ok ? "cli.remote.paired" : "cli.remote.code_rejected")); return ok ? 0 : 1; }
     if (what == "screenshot") {
         std::string jpg = netcast_screenshot(ip, arg2);
         if (jpg.empty()) return 1;
@@ -91,6 +80,9 @@ static int remote_cmd(int argc, char** argv) {
 }
 
 int main(int argc, char** argv) {
+    lgcast::use_tools_dir();  // LG Cast's own ffmpeg (set up from the GUI) comes first
+    lgcast::i18n::init();      // language: configured / system (language/<code>.json)
+    lgcast::plugins::all();    // load plugins (and their translations) once, before threads start
     if (argc < 2) { usage(); return 1; }
     if (std::string(argv[1]) == "remote") return remote_cmd(argc, argv);
     std::string cmd = argv[1];
@@ -109,6 +101,17 @@ int main(int argc, char** argv) {
             opts.audio_track = std::atoi(argv[++i]) - 1;
         } else if (a == "--sub" && i + 1 < argc) {
             opts.subtitle_track = std::atoi(argv[++i]) - 1;
+        } else if (a == "--resolution" && i + 1 < argc) {  // (after --viz) e.g. 1920x1080
+            const std::string r = argv[++i];
+            const auto x = r.find('x');
+            if (x != std::string::npos)
+                opts.viz_args.insert(opts.viz_args.end(), {"--width", r.substr(0, x), "--height", r.substr(x + 1)});
+        } else if (a == "--quality" && i + 1 < argc) {  // (after --viz) fast | balanced | high, like the app's setting
+            opts.viz_args.insert(opts.viz_args.end(), {"--quality", argv[++i]});
+        } else if (a == "--ramp" && i + 1 < argc) {  // (after --viz) soft start in seconds, 0 = off
+            opts.viz_args.insert(opts.viz_args.end(), {"--ramp", argv[++i]});
+        } else if (a == "--songinfo-online") {  // (after --viz) genre / year from MusicBrainz, radio titles included
+            opts.viz_args.push_back("--songinfo-online");
         } else if (a == "--3d") {
             opts.viz_args.insert(opts.viz_args.end(), {"--stereo", "tab", "--depth", "0.7", "--width", "1920", "--height", "1080"});
         } else if (a == "--viz") {
@@ -119,16 +122,17 @@ int main(int argc, char** argv) {
     }
 
     if (cmd == "plugins") {
-        std::printf("Plugin-Ordner: ");
-        for (auto& d : plugins::app_dirs()) std::printf("%s, ", d.c_str());
-        std::printf("%s (eigene)\n\n", plugins::user_dir().c_str());
+        std::string dirs;
+        for (auto& d : plugins::app_dirs()) dirs += d + ", ";
+        std::printf("%s\n\n", i18n::fmt("cli.plugins.dirs", {dirs, plugins::user_dir()}).c_str());
         for (const auto& p : plugins::all()) {
             std::printf("%s  %s %s  [%s]%s%s\n", p.id.c_str(), p.name.c_str(), p.version.c_str(),
-                        !p.loaded ? "nicht geladen" : p.shadowed ? "überdeckt" : p.enabled ? "an" : "aus",
-                        p.user ? "  (eigenes)" : "", p.error.empty() ? "" : ("  – " + p.error).c_str());
+                        i18n::tr(!p.loaded ? "cli.plugins.not_loaded" : p.shadowed ? "cli.plugins.shadowed" : p.enabled ? "cli.on" : "cli.off"),
+                        p.user ? (std::string("  (") + i18n::tr("cli.plugins.own") + ")").c_str() : "",
+                        p.error.empty() ? "" : ("  – " + p.error).c_str());
             std::printf("    %s\n", p.file.c_str());
             for (const auto& x : p.ext) {
-                std::printf("    %-3s %-20s %s", x.enabled ? "an" : "aus", plugins::type_name(x.type), x.name.c_str());
+                std::printf("    %-3s %-20s %s", i18n::tr(x.enabled ? "cli.on" : "cli.off"), plugins::type_name(x.type), x.name.c_str());
                 for (const auto& q : x.params) std::printf("  %s=%s", q.id.c_str(), plugins::format_value(q, plugins::param_value(q)).c_str());
                 std::printf("\n");
             }
@@ -137,7 +141,7 @@ int main(int argc, char** argv) {
     }
     if (cmd == "discover") {
         auto devs = discover();
-        if (devs.empty()) { std::puts("Kein DLNA-Fernseher gefunden."); return 1; }
+        if (devs.empty()) { std::puts(i18n::tr("cli.no_tv_found")); return 1; }
         for (auto& d : devs) std::printf("%-16s %s  (%s)\n", d.ip.c_str(), d.friendly_name.c_str(), d.model.c_str());
         return 0;
     }
@@ -145,14 +149,15 @@ int main(int argc, char** argv) {
         for (auto& f : expand_media_paths(files)) {
             std::string err;
             auto p = plan_media(f, opts, &err);
-            if (!p) { std::printf("%s: FEHLER %s\n", f.c_str(), err.c_str()); continue; }
+            if (!p) { std::printf("%s\n", i18n::fmt("cli.info.error", {f, err}).c_str()); continue; }
             std::printf("%s\n  %s\n  -> %s%s%s\n", f.c_str(), p->summary.c_str(), mode_name(p->mode).c_str(),
                         p->reason.empty() ? "" : ": ", p->reason.c_str());
             for (size_t i = 0; i < p->audio_tracks.size(); ++i)
-                std::printf("  %s Ton %zu: %s\n", int(i) == p->audio_sel ? "*" : " ", i + 1, p->audio_tracks[i].label.c_str());
+                std::printf("  %s %s\n", int(i) == p->audio_sel ? "*" : " ",
+                            i18n::fmt("cli.info.audio_track", {std::to_string(i + 1), p->audio_tracks[i].label}).c_str());
             for (size_t i = 0; i < p->subtitle_tracks.size(); ++i)
-                std::printf("  %s Untertitel %zu: %s\n", int(i) == p->subtitle_sel ? "*" : " ", i + 1,
-                            p->subtitle_tracks[i].label.c_str());
+                std::printf("  %s %s\n", int(i) == p->subtitle_sel ? "*" : " ",
+                            i18n::fmt("cli.info.subtitle_track", {std::to_string(i + 1), p->subtitle_tracks[i].label}).c_str());
         }
         return 0;
     }
@@ -162,7 +167,7 @@ int main(int argc, char** argv) {
     std::vector<std::unique_ptr<Renderer>> group;
     for (auto& tv : tvs) {
         auto dev = pick_device(tv);
-        if (!dev) { std::fprintf(stderr, "Fernseher nicht gefunden: %s\n", tv.empty() ? "(irgendeiner)" : tv.c_str()); return 1; }
+        if (!dev) { std::fprintf(stderr, "%s\n", i18n::fmt("cli.tv_not_found", {tv.empty() ? i18n::tr("cli.any_tv") : tv}).c_str()); return 1; }
         group.push_back(std::make_unique<Renderer>(*dev));
     }
     Renderer& r = *group[0];
@@ -183,7 +188,7 @@ int main(int argc, char** argv) {
 #endif
 
     auto playable = expand_media_paths(files);
-    if (playable.empty()) { std::fprintf(stderr, "Keine abspielbaren Dateien gefunden.\n"); return 1; }
+    if (playable.empty()) { std::fprintf(stderr, "%s\n", i18n::tr("cli.no_playable")); return 1; }
     std::vector<Renderer*> all;
     std::vector<DeviceInfo> devs;
     for (auto& g : group) { all.push_back(g.get()); devs.push_back(g->device()); }
@@ -193,7 +198,7 @@ int main(int argc, char** argv) {
             DeviceCaps c = parse_protocol_info(pr.ok ? xml_unescape(xml_tag(pr.body, "Sink").value_or("")) : "", devs[i].model);
             opts.caps = i == 0 ? c : common_caps(opts.caps, c);
         }
-        std::printf("%zu Fernseher: ", group.size());
+        std::printf("%s ", i18n::fmt("cli.tv_count", {std::to_string(group.size())}).c_str());
         for (auto& d : devs) std::printf("%s (%s)  ", d.friendly_name.c_str(), d.ip.c_str());
         std::puts("");
     }
@@ -231,12 +236,15 @@ int main(int argc, char** argv) {
                 synced = true;
                 syncer = std::thread([devs, &stopSync, p] {
                     auto rep = sync_group(devs, 0.12, 4, &stopSync);
-                    std::printf("\n  %s (%d. Messung)\n", rep.note.c_str(), rep.rounds + 1);
+                    std::printf("\n  %s\n", i18n::fmt("cli.sync.report", {rep.note, std::to_string(rep.rounds + 1)}).c_str());
                     for (size_t i = 0; i < devs.size(); ++i)
                         if (rep.lag[i] >= 0) {
                             auto o = start_offset(devs[i].friendly_name, is_streamed(*p)).value_or(0);
-                            std::printf("    %-28s %+.2f s   (künftig Play %.2f s später)\n", devs[i].friendly_name.c_str(),
-                                        rep.lag[i], o);
+                            char lag[32], later[32];
+                            std::snprintf(lag, sizeof lag, "%+.2f", rep.lag[i]);
+                            std::snprintf(later, sizeof later, "%.2f", o);
+                            std::printf("    %-28s %s\n", devs[i].friendly_name.c_str(),
+                                        i18n::fmt("cli.sync.offset", {lag, later}).c_str());
                         }
                 });
             }
@@ -251,7 +259,7 @@ int main(int argc, char** argv) {
                         fmt_time(p->duration).c_str());
             std::fflush(stdout);
             if (started && (st == "STOPPED" || st == "NO_MEDIA_PRESENT")) break;
-            if (!started && waited > 45) { std::fprintf(stderr, "\n  TV hat die Wiedergabe nicht gestartet\n"); break; }
+            if (!started && waited > 45) { std::fprintf(stderr, "\n  %s\n", i18n::tr("cli.not_started")); break; }
         }
         stopSync = true;
         if (syncer.joinable()) syncer.join();

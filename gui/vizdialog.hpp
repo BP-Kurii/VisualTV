@@ -73,6 +73,7 @@ private:
     QCheckBox* cover_;
     QCheckBox* karaoke_;
     QCheckBox* lyricsOnline_;
+    QCheckBox* songInfoOnline_;
     QCheckBox* stereo_;
     QComboBox* stereoFormat_;
     QSlider* depth_;

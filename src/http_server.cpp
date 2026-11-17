@@ -8,6 +8,7 @@
 
 #include <cerrno>
 #include <cstring>
+#include <deque>
 #include <fcntl.h>
 #include <sys/stat.h>
 #ifdef _WIN32
@@ -304,6 +305,72 @@ void HttpServer::serve_file(int fd, const Request& rq, const Plan& p) {
 #endif
 }
 
+// Live sources are produced in real time. The TV treats them like a broadcast (no duration) and slaves its
+// clock to how fast the data arrives: any burst or catching up (faster than real time) speeds it up, the sound
+// stutters and later its buffer runs dry (LG NetCast, measured 2026-11-13). So the cushion against hiccups
+// (radio server, Wi-Fi, renderer) is kept here: the first seconds are held back, then everything goes out at
+// exactly real time by the stream's clock (TsPacer, speed 1.0) in small slices. Radio: 8 s (the delay doesn't
+// matter there); PC sound / phone: 1.5 s (they should stay close to the PC).
+namespace {
+// Paces an MPEG-TS stream by its clock (PCR): a lead of `lead` seconds right away, then at most `speed` times
+// real time. Streams made from files are produced 5–10× faster than real time; an old TV that is flooded at full
+// network speed during its first minute stutters in the sound until its buffer is full (LG NetCast, measured
+// 2026-11-13). Only live sources are paced: streams made from files go out as fast as the TV takes them. Paced
+// at real time (even with every frame ~0.6 s ahead of its decode time) the TV showed heavy decoding fragments in
+// the picture – smeared blocks until the next keyframe – that vanished at once when sent unpaced (measured on the
+// LG 55LA9659 2026-11-13, 720p and 1080p); it wants a far bigger cushion than a broadcast gives.
+constexpr size_t kSlice = 188 * 64;  // ~12 KB: paced streams go out in slices this small
+
+struct TsPacer {
+    bool on = false;
+    double lead = 0.3, speed = 1.0;
+    bool started = false;
+    double pcr0 = 0, last = 0;
+    std::chrono::steady_clock::time_point t0;
+    unsigned char pkt[188];
+    size_t have = 0;  // bytes of the current packet collected
+
+    void packet() {
+        if (pkt[0] != 0x47) return;
+        const int afc = (pkt[3] >> 4) & 3;
+        if (!(afc & 2) || pkt[4] < 7 || !(pkt[5] & 0x10)) return;  // no adaptation field / no PCR
+        const double base = double((uint64_t(pkt[6]) << 25) | (uint64_t(pkt[7]) << 17) | (uint64_t(pkt[8]) << 9) |
+                                   (uint64_t(pkt[9]) << 1) | (pkt[10] >> 7));
+        const double t = base / 90000.0;
+        if (!started) { started = true; pcr0 = last = t; t0 = std::chrono::steady_clock::now(); return; }
+        if (t < last - 1 || t > last + 10) pcr0 += t - last;  // discontinuity: keep the pace, not the jump
+        last = t;
+    }
+    void scan(const char* d, size_t n) {
+        if (!on) return;
+        for (size_t i = 0; i < n;) {
+            if (have == 0 && (unsigned char)d[i] != 0x47) { ++i; continue; }  // resync on the sync byte
+            const size_t k = std::min(n - i, sizeof pkt - have);
+            std::memcpy(pkt + have, d + i, k);
+            have += k;
+            i += k;
+            if (have == sizeof pkt) { packet(); have = 0; }
+        }
+    }
+    // waits until the data scanned so far may go out; false if `running` went off meanwhile
+    bool wait(const std::atomic<bool>& running) const {
+        if (!on || !started) return true;
+        for (;;) {
+            const double el = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
+            const double ahead = (last - pcr0) - (lead + speed * el);
+            if (ahead <= 0) return true;
+            if (!running) return false;
+            std::this_thread::sleep_for(std::chrono::milliseconds(std::min(200, int(ahead / speed * 1000) + 1)));
+        }
+    }
+};
+}  // namespace
+
+static double live_prebuffer(const Plan& p) {
+    if (!p.live) return 0;
+    return starts_with(lower(p.source), "http") ? 8.0 : 1.5;
+}
+
 void HttpServer::serve_stream(int fd, const Request& rq, const Plan& p) {
     double ss = 0;
     for (auto& kv : split(rq.query, '&'))
@@ -345,15 +412,70 @@ void HttpServer::serve_stream(int fd, const Request& rq, const Plan& p) {
         std::lock_guard<std::mutex> lk(mu_);
         children_.insert(pid);
     }
-    std::vector<char> buf(256 * 1024);
+    // A reader thread keeps the producer going while the sender holds back / paces (bounded queue).
+    struct Queue {
+        std::mutex m;
+        std::condition_variable cv;
+        std::deque<std::vector<char>> d;
+        size_t bytes = 0;
+        bool eof = false, stop = false;
+    } q;
+    std::thread reader([&] {
+        std::vector<char> b(64 * 1024);
+        for (;;) {
+            const ssize_t n = read(out, b.data(), b.size());
+            if (n < 0 && errno == EINTR) continue;
+            std::unique_lock<std::mutex> l(q.m);
+            if (n <= 0) break;
+            q.cv.wait(l, [&] { return q.bytes < (64u << 20) || q.stop; });
+            if (q.stop) break;
+            q.d.emplace_back(b.begin(), b.begin() + n);
+            q.bytes += size_t(n);
+            q.cv.notify_all();
+        }
+        std::lock_guard<std::mutex> l(q.m);
+        q.eof = true;
+        q.cv.notify_all();
+    });
+    const double hold = live_prebuffer(p);  // live: seconds held back before the first byte goes out
+    const auto t0 = std::chrono::steady_clock::now();
+    TsPacer pacer;  // exactly real time, like a broadcast (live: after the hold, see live_prebuffer)
+    pacer.on = p.live && p.mime == "video/mpeg";  // files: as fast as the TV takes them (see TsPacer)
     while (running_) {
-        ssize_t n = read(out, buf.data(), buf.size());
-        if (n < 0 && errno == EINTR) continue;
-        if (n <= 0) break;
-        if (!send_all(fd, buf.data(), (size_t)n)) break;  // TV closed the connection
+        std::vector<char> chunk;
+        {
+            std::unique_lock<std::mutex> l(q.m);
+            q.cv.wait_for(l, std::chrono::milliseconds(200), [&] { return !q.d.empty() || q.eof; });
+            if (q.d.empty()) {
+                if (q.eof) break;
+                continue;
+            }
+            if (hold > 0 && std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count() < hold) {
+                l.unlock();
+                std::this_thread::sleep_for(std::chrono::milliseconds(50));
+                continue;
+            }
+            chunk = std::move(q.d.front());
+            q.d.pop_front();
+            q.bytes -= chunk.size();
+            q.cv.notify_all();
+        }
+        bool ok = true;
+        for (size_t o = 0; o < chunk.size() && ok; o += kSlice) {  // small slices: an even flow, not bursts
+            const size_t n = std::min(kSlice, chunk.size() - o);
+            pacer.scan(chunk.data() + o, n);
+            ok = pacer.wait(running_) && send_all(fd, chunk.data() + o, n);
+        }
+        if (!ok) break;  // stopped / TV closed the connection
     }
+    {
+        std::lock_guard<std::mutex> l(q.m);
+        q.stop = true;
+        q.cv.notify_all();
+    }
+    terminate_process(pid);  // (ends a blocking read in the reader)
+    reader.join();
     close(out);
-    terminate_process(pid);
     wait_process(pid);
     std::lock_guard<std::mutex> lk(mu_);
     children_.erase(pid);
@@ -392,11 +514,16 @@ void HttpServer::serve_shared(int fd, const Plan& p, double ss, const std::strin
             std::thread(&HttpServer::produce, this, sh, stream_command(p, ss), key).detach();
         }
     }
-    http_log("  gemeinsamer Stream " + key + ": Leser " + std::to_string(me));
+    http_log("  shared stream " + key + ": reader " + std::to_string(me));
 
     std::vector<char> out;
+    TsPacer pacer;  // exactly real time, like a broadcast (live: after the hold, see live_prebuffer)
+    pacer.on = p.live && p.mime == "video/mpeg";  // files: as fast as the TV takes them (see TsPacer)
     std::unique_lock<std::mutex> sl(sh->m);
     long long pos = sh->readers[me];
+    // live: hold back the first seconds (see live_prebuffer) – they collect in the shared chunks meanwhile
+    if (const double pre = live_prebuffer(p); pre > 0)
+        sh->cv.wait_until(sl, sh->created + std::chrono::milliseconds(long(pre * 1000)), [&] { return sh->dead || !running_; });
     while (running_) {
         sh->cv.wait(sl, [&] { return pos < sh->end || sh->eof || sh->dead || !running_; });
         if (pos >= sh->end) break;  // finished or stopped
@@ -409,7 +536,12 @@ void HttpServer::serve_shared(int fd, const Plan& p, double ss, const std::strin
         const auto& c = sh->chunks[i];
         out.assign(c.begin() + (pos - off), c.end());
         sl.unlock();
-        const bool ok = send_all(fd, out.data(), out.size());
+        bool ok = true;
+        for (size_t o = 0; o < out.size() && ok; o += kSlice) {  // small slices: an even flow, not bursts
+            const size_t n = std::min(kSlice, out.size() - o);
+            pacer.scan(out.data() + o, n);
+            ok = pacer.wait(running_) && send_all(fd, out.data() + o, n);
+        }
         sl.lock();
         if (!ok) break;  // this TV closed the connection
         pos += (long long)out.size();
@@ -475,7 +607,7 @@ void HttpServer::produce(std::shared_ptr<Shared> sh, std::vector<std::string> ar
         sh->dead = true;
         sh->cv.notify_all();
     }
-    http_log("  gemeinsamer Stream " + key + " beendet");
+    http_log("  shared stream " + key + " ended");
     std::lock_guard<std::mutex> lk(mu_);
     if (pid >= 0) children_.erase(pid);
     auto it = shared_.find(key);

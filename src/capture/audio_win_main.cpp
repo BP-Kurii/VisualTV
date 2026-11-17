@@ -152,11 +152,11 @@ void serve_reader(HANDLE pipe, bool mute) {
         // step by step, so the log (pcsound.log) says what failed
         const char* step = "";
         auto check = [&](HRESULT hr, const char* what) {
-            if (FAILED(hr)) { step = what; std::fprintf(stderr, "lgcast-audio: %s fehlgeschlagen (0x%08lx)\n", what, (unsigned long)hr); }
+            if (FAILED(hr)) { step = what; std::fprintf(stderr, "lgcast-audio: %s failed (0x%08lx)\n", what, (unsigned long)hr); }
             return SUCCEEDED(hr);
         };
         bool ok = check(CoCreateInstance(__uuidof(MMDeviceEnumerator), nullptr, CLSCTX_ALL, __uuidof(IMMDeviceEnumerator), (void**)&en), "MMDeviceEnumerator") &&
-                  check(en->GetDefaultAudioEndpoint(eRender, eConsole, &dev), "Standard-Ausgabegerät") &&
+                  check(en->GetDefaultAudioEndpoint(eRender, eConsole, &dev), "default output device") &&
                   check(dev->Activate(__uuidof(IAudioClient), CLSCTX_ALL, nullptr, (void**)&client), "IAudioClient") &&
                   check(client->GetMixFormat(&wf), "GetMixFormat") &&
                   check(client->Initialize(AUDCLNT_SHAREMODE_SHARED, AUDCLNT_STREAMFLAGS_LOOPBACK, 2000000 /* 200 ms */, 0, wf, nullptr), "Initialize (Loopback)") &&

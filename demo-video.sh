@@ -104,7 +104,10 @@ for i in "${!IDS[@]}"; do
 
     # overlay text: effect name + description + counter, fading in and out (text files: no escaping trouble)
     printf '%s' "${NAMES[$i]}" > "$TMP/name.txt"
-    printf '%s' "${DESCS[$i]}" > "$TMP/desc.txt"
+    # long descriptions: two balanced lines (break at a space), otherwise they run off the right edge
+    d="${DESCS[$i]}"
+    if ((${#d} > 90)); then printf '%s' "$d" | fold -s -w $(( (${#d} + 1) / 2 + 10 )) | sed 's/ *$//' > "$TMP/desc.txt"
+    else printf '%s' "$d" > "$TMP/desc.txt"; fi
     printf '%d / %d' $((i + 1)) "$N" > "$TMP/count.txt"
     th=$H   # (in 3D the text is drawn on a full-height copy of each eye)
     a="alpha='if(lt(t,0.4),0,if(lt(t,1.1),(t-0.4)/0.7,if(lt(t,$SECS-1.6),1,max(0,($SECS-0.9-t)/0.7))))'"

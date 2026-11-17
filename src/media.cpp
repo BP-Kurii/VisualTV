@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 Patrick Baumgartner
 #include "media.hpp"
+#include "i18n.hpp"
 
 #include "plugins.hpp"
 #include "pcsound.hpp"
@@ -100,7 +101,7 @@ std::optional<Plan> plan_image(const std::string& path, const Probe& pr, const P
     const Stream* v = nullptr;
     for (auto& s : pr.streams)
         if (s.get("codec_type") == "video") { v = &s; break; }
-    if (!v) { if (err) *err = "keine Bilddaten gefunden"; return std::nullopt; }
+    if (!v) { if (err) *err = i18n::tr("core.media.no_image_data"); return std::nullopt; }
     int w = v->num("width"), h = v->num("height");
     std::string codec = v->get("codec_name");
     p.summary = codec + " " + std::to_string(w) + "x" + std::to_string(h);
@@ -130,7 +131,7 @@ std::optional<Plan> plan_image(const std::string& path, const Probe& pr, const P
         return p;
     }
     if (o.policy == TranscodePolicy::Never && !jpeg) {
-        if (err) *err = "Format " + codec + " wird vom TV nicht unterstützt (Umwandlung deaktiviert)";
+        if (err) *err = i18n::fmt("core.media.image_unsupported", {codec});
         return std::nullopt;
     }
     if (o.policy == TranscodePolicy::Never) {  // JPEG but large: let the TV try
@@ -141,7 +142,7 @@ std::optional<Plan> plan_image(const std::string& path, const Probe& pr, const P
         return p;
     }
 
-    p.reason = rotate ? "gedreht (EXIF)" : !caption.empty() ? "mit Datum/Ort" : jpeg ? "größer als " + std::to_string(o.max_width) + "x" + std::to_string(o.max_height) : codec + " → JPEG";
+    p.reason = rotate ? i18n::tr("core.media.reason.rotated") : !caption.empty() ? i18n::tr("core.media.reason.caption") : jpeg ? i18n::fmt("core.media.reason.larger_than", {std::to_string(o.max_width) + "x" + std::to_string(o.max_height)}) : codec + " → JPEG";
     if (!caption.empty()) p.summary += " · " + caption;
     struct stat st{};
     ::stat(path.c_str(), &st);
@@ -168,7 +169,7 @@ std::optional<Plan> plan_image(const std::string& path, const Probe& pr, const P
         if (!textfile.empty()) ::unlink(textfile.c_str());
         if (rc != 0 || ::rename(tmp.c_str(), out.c_str()) != 0) {
             ::unlink(tmp.c_str());
-            if (err) *err = "Bild konnte nicht nach JPEG umgewandelt werden (" + codec + ")";
+            if (err) *err = i18n::fmt("core.media.jpeg_failed", {codec});
             return std::nullopt;
         }
     }
@@ -190,7 +191,7 @@ static void read_chapters(const Probe& pr, Plan& p) {
     std::sort(p.chapters.begin(), p.chapters.end(), [](const Chapter& a, const Chapter& b) { return a.start < b.start; });
     for (size_t i = 0; i < p.chapters.size(); ++i)
         if (p.chapters[i].title.empty() || std::regex_match(p.chapters[i].title, std::regex(R"(^(Chapter|Kapitel)?\s*0*\d+$|^\d\d:\d\d:\d\d.*)")))
-            p.chapters[i].title = "Kapitel " + std::to_string(i + 1);
+            p.chapters[i].title = i18n::fmt("core.media.chapter", {std::to_string(i + 1)});
     if (p.chapters.size() == 1) p.chapters.clear();  // a single chapter says nothing
 }
 
@@ -203,10 +204,10 @@ std::optional<Plan> plan_audio(const std::string& path, const Probe& pr, const P
     const Stream* a = nullptr;
     for (auto& s : pr.streams)
         if (s.get("codec_type") == "audio") { a = &s; break; }
-    if (!a) { if (err) *err = "keine Audiospur gefunden"; return std::nullopt; }
+    if (!a) { if (err) *err = i18n::tr("core.media.no_audio"); return std::nullopt; }
     std::string codec = a->get("codec_name");
     std::string fmt = pr.format.count("format_name") ? pr.format.at("format_name") : "";
-    p.summary = codec + ", " + a->get("channels") + " Kanäle";
+    p.summary = codec + ", " + i18n::fmt("core.media.channels", {a->get("channels")});
 
     // loudness normalisation: measured once per song (cached), applied as a gain
     double gain = 0;
@@ -224,7 +225,7 @@ std::optional<Plan> plan_audio(const std::string& path, const Probe& pr, const P
     const plugins::Filters pf = plugins::media_filters(false);
     p.speed = pf.speed;
     p.afilter = pf.audio;
-    if (!pf.audio.empty()) p.summary += " · Plugin-Filter";
+    if (!pf.audio.empty()) p.summary += std::string(" · ") + i18n::tr("core.media.plugin_filter");
 
     if (!o.viz_args.empty()) {  // music visualization as video
         p.mode = Mode::Visualize;
@@ -259,11 +260,11 @@ std::optional<Plan> plan_audio(const std::string& path, const Probe& pr, const P
         return p;
     }
     if (o.policy == TranscodePolicy::Never) {
-        if (err) *err = "Audioformat " + codec + " wird vom TV nicht unterstützt (Umwandlung deaktiviert)";
+        if (err) *err = i18n::fmt("core.media.audio_unsupported", {codec});
         return std::nullopt;
     }
     p.mode = Mode::Transcode;
-    p.reason = gf.empty() ? codec + " → MP3" : !pf.audio.empty() ? "Plugin-Filter" : gainOnly ? "Lautstärkeausgleich" : codec + " → MP3";
+    p.reason = gf.empty() ? codec + " → MP3" : !pf.audio.empty() ? std::string(i18n::tr("core.media.plugin_filter")) : gainOnly ? std::string(i18n::tr("core.media.reason.loudness")) : codec + " → MP3";
     p.mime = "audio/mpeg";
     p.dlna_pn = "MP3";
     p.stream_args = {"-map", "0:a:0", "-vn"};
@@ -273,14 +274,14 @@ std::optional<Plan> plan_audio(const std::string& path, const Probe& pr, const P
 }
 
 std::string language_name(const std::string& code) {
-    static const std::map<std::string, std::string> names = {
-        {"ger", "Deutsch"}, {"deu", "Deutsch"}, {"de", "Deutsch"},     {"eng", "Englisch"},   {"en", "Englisch"},
-        {"jpn", "Japanisch"}, {"ja", "Japanisch"}, {"fre", "Französisch"}, {"fra", "Französisch"}, {"fr", "Französisch"},
-        {"spa", "Spanisch"},  {"es", "Spanisch"}, {"ita", "Italienisch"}, {"it", "Italienisch"},  {"rus", "Russisch"},
-        {"por", "Portugiesisch"}, {"kor", "Koreanisch"}, {"chi", "Chinesisch"}, {"zho", "Chinesisch"},
-        {"pol", "Polnisch"}, {"tur", "Türkisch"}, {"dut", "Niederländisch"}, {"nld", "Niederländisch"}};
+    static const std::map<std::string, const char*> names = {  // language code → text id
+        {"ger", "core.lang.de"}, {"deu", "core.lang.de"}, {"de", "core.lang.de"}, {"eng", "core.lang.en"}, {"en", "core.lang.en"},
+        {"jpn", "core.lang.ja"}, {"ja", "core.lang.ja"}, {"fre", "core.lang.fr"}, {"fra", "core.lang.fr"}, {"fr", "core.lang.fr"},
+        {"spa", "core.lang.es"}, {"es", "core.lang.es"}, {"ita", "core.lang.it"}, {"it", "core.lang.it"}, {"rus", "core.lang.ru"},
+        {"por", "core.lang.pt"}, {"kor", "core.lang.ko"}, {"chi", "core.lang.zh"}, {"zho", "core.lang.zh"},
+        {"pol", "core.lang.pl"}, {"tur", "core.lang.tr"}, {"dut", "core.lang.nl"}, {"nld", "core.lang.nl"}};
     auto it = names.find(lower(code));
-    return it != names.end() ? it->second : (code.empty() || code == "und" ? "" : code);
+    return it != names.end() ? std::string(i18n::tr(it->second)) : (code.empty() || code == "und" ? "" : code);
 }
 
 std::string codec_label(const std::string& c) {
@@ -308,15 +309,15 @@ Track make_track(const Stream& s, int number) {
     for (const char* e : english)
         if (starts_with(lower(rest), e)) { rest = trim(rest.substr(std::strlen(e))); break; }
     if (!lang.empty() && lower(rest) == lower(lang)) rest.clear();
-    std::string label = !lang.empty() ? lang : "Spur " + std::to_string(number);
+    std::string label = !lang.empty() ? lang : i18n::fmt("core.media.track.number", {std::to_string(number)});
     if (!rest.empty()) label += lang.empty() ? " – " + rest : " " + rest;
     label += " · " + codec_label(codec);
     if (s.get("codec_type") == "audio") {
         int ch = s.num("channels");
-        label += ch == 1 ? " Mono" : ch == 2 ? " Stereo" : ch == 6 ? " 5.1" : ch == 8 ? " 7.1" : " " + std::to_string(ch) + " Kanäle";
+        label += ch == 1 ? " Mono" : ch == 2 ? " Stereo" : ch == 6 ? " 5.1" : ch == 8 ? " 7.1" : " " + i18n::fmt("core.media.channels", {std::to_string(ch)});
     }
-    if (s.get("DISPOSITION:forced") == "1") label += " (erzwungen)";
-    if (t.is_default) label += " (Standard)";
+    if (s.get("DISPOSITION:forced") == "1") label += std::string(" (") + i18n::tr("core.media.forced") + ")";
+    if (t.is_default) label += std::string(" (") + i18n::tr("core.media.track.default") + ")";
     t.label = label;
     return t;
 }
@@ -380,8 +381,8 @@ std::vector<Track> external_subtitles(const std::string& video) {
             std::string tok = lower(trim(w));
             if (tok.empty()) continue;
             if (lang.empty() && lang_words.count(tok)) lang = lang_words.at(tok);
-            else if (tok == "forced" || tok == "erzwungen") extra += " (erzwungen)";
-            else if (tok == "sdh" || tok == "cc" || tok == "hi") extra += " (für Hörgeschädigte)";
+            else if (tok == "forced" || tok == "erzwungen") extra += std::string(" (") + i18n::tr("core.media.forced") + ")";
+            else if (tok == "sdh" || tok == "cc" || tok == "hi") extra += std::string(" (") + i18n::tr("core.media.track.sdh") + ")";
         }
         std::string head;
         if (std::FILE* f = std::fopen(file.c_str(), "rb")) {  // encoding check on the first 64 KiB
@@ -393,9 +394,9 @@ std::vector<Track> external_subtitles(const std::string& video) {
             if (!head.empty() && (unsigned char)head.back() >= 0xC0) head.pop_back();
         }
         if (!valid_utf8(head)) t.charenc = "CP1252";
-        std::string name = lang.empty() ? "Extern" : language_name(lang);
-        t.label = name + extra + " · " + (t.codec == "subrip" ? "SRT" : t.codec == "webvtt" ? "VTT" : "ASS") + " (extern" +
-                  (starts_with(file, cache_dir()) ? ", heruntergeladen" : "") + ")";
+        std::string name = lang.empty() ? std::string(i18n::tr("core.media.track.external_name")) : language_name(lang);
+        t.label = name + extra + " · " + (t.codec == "subrip" ? "SRT" : t.codec == "webvtt" ? "VTT" : "ASS") + " (" +
+                  i18n::tr(starts_with(file, cache_dir()) ? "core.media.track.external_downloaded" : "core.media.track.external") + ")";
         out.push_back(t);
     }
     return out;
@@ -435,7 +436,7 @@ std::optional<Plan> plan_video(const std::string& path, const Probe& pr, const P
         if (type == "subtitle") subs.push_back(&s);
     }
     if (!v && !audios.empty()) return plan_audio(path, pr, o, err);
-    if (!v) { if (err) *err = "keine Videospur gefunden"; return std::nullopt; }
+    if (!v) { if (err) *err = i18n::tr("core.media.no_video"); return std::nullopt; }
 
     for (size_t i = 0; i < audios.size(); ++i) p.audio_tracks.push_back(make_track(*audios[i], int(i) + 1));
     for (size_t i = 0; i < subs.size(); ++i) p.subtitle_tracks.push_back(make_track(*subs[i], int(i) + 1));
@@ -455,7 +456,7 @@ std::optional<Plan> plan_video(const std::string& path, const Probe& pr, const P
     if (o.subtitle_track == -2 && !external.empty()) {  // automatic: an external file (non-forced first)
         p.subtitle_sel = int(subs.size());
         for (size_t i = 0; i < external.size(); ++i)
-            if (external[i].label.find("erzwungen") == std::string::npos) { p.subtitle_sel = int(subs.size() + i); break; }
+            if (external[i].label.find(i18n::tr("core.media.forced")) == std::string::npos) { p.subtitle_sel = int(subs.size() + i); break; }
     }
     const Stream* a = p.audio_sel >= 0 ? audios[size_t(p.audio_sel)] : nullptr;
     p.video_stream = v->num("index");
@@ -464,7 +465,7 @@ std::optional<Plan> plan_video(const std::string& path, const Probe& pr, const P
 
     std::string vc = v->get("codec_name"), ac = a ? a->get("codec_name") : "";
     int w = v->num("width"), h = v->num("height");
-    p.summary = vc + " " + std::to_string(w) + "x" + std::to_string(h) + (a ? ", Audio " + ac : ", ohne Ton") + " [" + fmt + "]";
+    p.summary = vc + " " + std::to_string(w) + "x" + std::to_string(h) + (a ? ", Audio " + ac : std::string(", ") + i18n::tr("core.media.no_sound")) + " [" + fmt + "]";
 
     // What the LG NetCast 4 (2013) generation plays reliably.
     std::string why;
@@ -512,12 +513,12 @@ std::optional<Plan> plan_video(const std::string& path, const Probe& pr, const P
     if (pfa) af += (af.empty() ? "" : ",") + pf.audio;
     const std::vector<std::string> aenc = !af.empty() ? std::vector<std::string>{"-af", af, "-c:a", "aac", "-b:a", "256k", "-ac", "2"}
                                                       : std::vector<std::string>{"-c:a", "aac", "-b:a", "256k", "-ac", "2"};
-    if (night) p.summary += " · Nachtmodus";
-    if (pfa || pfv) p.summary += " · Plugin-Filter";
+    if (night) p.summary += std::string(" · ") + i18n::tr("core.media.night_mode");
+    if (pfa || pfv) p.summary += std::string(" · ") + i18n::tr("core.media.plugin_filter");
     bool can_direct = container_ok && !mkv && video_ok && audio_ok && first_audio && !burn_subs && !night && !pfa && !pfv;
     if (o.policy == TranscodePolicy::Never || (o.policy == TranscodePolicy::Auto && can_direct)) {
         if (!can_direct && o.policy == TranscodePolicy::Never)
-            p.reason = "nicht kompatibel (" + (why.empty() ? (audio_ok ? fmt : ac) : why) + "), wird trotzdem direkt gesendet";
+            p.reason = i18n::fmt("core.media.reason.incompatible_direct", {why.empty() ? (audio_ok ? fmt : ac) : why});
         p.mode = Mode::Direct;
         p.serve_path = path;
         p.size = file_size(path);
@@ -532,12 +533,12 @@ std::optional<Plan> plan_video(const std::string& path, const Probe& pr, const P
     if (video_ok && !burn_subs && !pfv && o.policy == TranscodePolicy::Auto) {
         // Video is fine, only container/audio needs fixing: cheap remux.
         p.mode = Mode::Remux;
-        p.reason = pfa              ? "Plugin-Audiofilter"
-                 : night            ? "Nachtmodus (Ton komprimiert)"
+        p.reason = pfa              ? std::string(i18n::tr("core.media.reason.plugin_audio"))
+                 : night            ? std::string(i18n::tr("core.media.reason.night"))
                  : !audio_ok        ? "Audio " + ac + " → AAC"
                  : !container_ok    ? "Container " + fmt + " → MPEG-TS"
-                 : mkv              ? "MKV → MPEG-TS, verlustfrei"
-                                    : "Tonspur-Auswahl";
+                 : mkv              ? std::string(i18n::tr("core.media.reason.mkv_lossless"))
+                                    : std::string(i18n::tr("core.media.reason.audio_track"));
         p.stream_args = {"-c:v", "copy"};
         if (a) {
             if (audio_ok && af.empty()) p.stream_args.insert(p.stream_args.end(), {"-c:a", "copy"});
@@ -548,9 +549,9 @@ std::optional<Plan> plan_video(const std::string& path, const Probe& pr, const P
     }
 
     p.mode = Mode::Transcode;
-    p.reason = pfv ? "Plugin-Videofilter"
-             : burn_subs ? "Untertitel eingebrannt"
-             : why.empty() ? (o.policy == TranscodePolicy::Always ? "erzwungen" : "Container " + fmt)
+    p.reason = pfv ? std::string(i18n::tr("core.media.reason.plugin_video"))
+             : burn_subs ? std::string(i18n::tr("core.media.reason.burned_subs"))
+             : why.empty() ? (o.policy == TranscodePolicy::Always ? std::string(i18n::tr("core.media.forced")) : "Container " + fmt)
                            : why + " → H.264";
     p.vfilter = scale_filter(o) + ",format=yuv420p";
     if (pfv) p.vfilter = pf.video + "," + p.vfilter;
@@ -619,12 +620,12 @@ DeviceCaps common_caps(const DeviceCaps& a, const DeviceCaps& b) {
 }
 
 std::string DeviceCaps::summary() const {
-    if (!known) return "unbekannt (vorsichtige Standardregeln)";
+    if (!known) return i18n::tr("core.caps.unknown");
     auto any = [&](std::initializer_list<const char*> m) { return !first(m).empty(); };
     std::vector<std::string> video, audio, img;
     if (any({"video/mpeg", "video/vnd.dlna.mpeg-tts", "video/mp2t"})) video.push_back("MPEG-TS");
     if (any({"video/mp4"})) video.push_back("MP4");
-    if (any({"video/x-matroska", "video/x-mkv"})) video.push_back(mkv_stutters ? "MKV (wird umgepackt)" : "MKV");
+    if (any({"video/x-matroska", "video/x-mkv"})) video.push_back(mkv_stutters ? i18n::tr("core.caps.mkv_remuxed") : "MKV");
     if (any({"video/avi", "video/x-msvideo", "video/x-ms-avi"})) video.push_back("AVI");
     if (any({"video/x-ms-wmv", "video/x-ms-asf"})) video.push_back("WMV");
     if (any({"video/webm"})) video.push_back("WebM");
@@ -640,13 +641,13 @@ std::string DeviceCaps::summary() const {
     if (any({"image/jpeg"})) img.push_back("JPEG");
     if (any({"image/png"})) img.push_back("PNG");
     if (any({"image/gif"})) img.push_back("GIF");
-    if (any({"image/mpo", "image/jps", "image/x-jps"})) img.push_back("3D-Fotos");
+    if (any({"image/mpo", "image/jps", "image/x-jps"})) img.push_back(i18n::tr("core.caps.photos_3d"));
     auto join = [](const std::vector<std::string>& v) {
         std::string s;
         for (auto& x : v) s += (s.empty() ? "" : ", ") + x;
         return s.empty() ? std::string("–") : s;
     };
-    return "Video: " + join(video) + " · Audio: " + join(audio) + " · Bilder: " + join(img);
+    return i18n::fmt("core.caps.summary", {join(video), join(audio), join(img)});
 }
 
 // Internet radio / PC sound: endless, no duration, always streamed live.
@@ -664,8 +665,8 @@ static Plan plan_live(const std::string& entry, const PlanOptions& o) {
         p.mode = Mode::Transcode;
         p.mime = "video/mpeg";
         p.upnp_class = "object.item.videoItem";
-        p.summary = o.screen_audio ? "PC-Bildschirm mit Ton" : "PC-Bildschirm ohne Ton";
-        p.reason = "Bildschirm → H.264";
+        p.summary = i18n::tr(o.screen_audio ? "core.media.screen_with_sound" : "core.media.screen_no_sound");
+        p.reason = i18n::tr("core.media.reason.screen");
         p.stream_args = {"--width", std::to_string(o.max_width), "--height", std::to_string(o.max_height), "--fps", "30",
                          "--audio", o.screen_audio ? "1" : "0", "--encoder", o.encoder};
         return p;
@@ -676,13 +677,13 @@ static Plan plan_live(const std::string& entry, const PlanOptions& o) {
     p.live = true;
     p.duration = -1;
     const bool pc = starts_with(entry, "pulse:") || starts_with(entry, "phone:");
-    p.summary = starts_with(entry, "phone:") ? "Handy-Ton per Bluetooth"
-              : pc ? "PC-Ton (alles, was der PC abspielt)" : "Internetradio · " + live_url(entry);
+    p.summary = starts_with(entry, "phone:") ? std::string(i18n::tr("core.media.phone_sound"))
+              : pc ? std::string(i18n::tr("core.media.pc_sound_all")) : i18n::fmt("core.media.radio", {live_url(entry)});
     p.upnp_class = "object.item.audioItem.musicTrack";
     // audio filters from plugins (equalizer, …; no speed changes on a live source)
     const plugins::Filters pf = plugins::media_filters(false, true);
     p.afilter = pf.audio;
-    if (!pf.audio.empty()) p.summary += " · Plugin-Filter";
+    if (!pf.audio.empty()) p.summary += std::string(" · ") + i18n::tr("core.media.plugin_filter");
     if (!o.viz_args.empty()) {
         p.mode = Mode::Visualize;
         p.mime = "video/mpeg";
@@ -694,13 +695,13 @@ static Plan plan_live(const std::string& entry, const PlanOptions& o) {
     p.mode = Mode::Transcode;
     if (false && o.caps.has("audio/l16")) {  // the LG lists L16 but answers "file type not supported" – kept for reference
         // uncompressed PCM (1.4 Mbit/s instead of 256 kbit/s MP3): the TV's start-up buffer is full ~5x sooner
-        p.reason = pc ? "PC-Ton → PCM (wenig Verzögerung)" : "Radio → PCM (wenig Verzögerung)";
+        p.reason = i18n::tr(pc ? "core.media.reason.pc_pcm" : "core.media.reason.radio_pcm");
         p.mime = "audio/L16;rate=44100;channels=2";
         p.dlna_pn = "LPCM";
         p.stream_args = {"-map", "0:a:0", "-vn", "-c:a", "pcm_s16be", "-ar", "44100", "-ac", "2", "-flush_packets", "1", "-f", "s16be"};
         return p;
     }
-    p.reason = pc ? "PC-Ton → MP3" : "Radio → MP3";
+    p.reason = i18n::tr(pc ? "core.media.reason.pc_mp3" : "core.media.reason.radio_mp3");
     p.mime = "audio/mpeg";
     p.dlna_pn = "MP3";
     p.stream_args = {"-map", "0:a:0", "-vn", "-c:a", "libmp3lame", "-b:a", "256k", "-ar", "44100", "-flush_packets", "1", "-f", "mp3"};
@@ -712,12 +713,16 @@ std::optional<Plan> plan_media(const std::string& path, const PlanOptions& opts,
     if (is_live_source(path)) return plan_live(path, opts);
     struct stat st{};
     if (::stat(path.c_str(), &st) != 0 || !S_ISREG(st.st_mode)) {
-        if (err) *err = "Datei nicht gefunden";
+        if (err) *err = i18n::tr("core.media.file_not_found");
         return std::nullopt;
     }
     auto pr = ffprobe(path);
     if (!pr) {
-        if (err) *err = "ffprobe kann die Datei nicht lesen (kein Medienformat?)";
+        if (err) {
+            std::string v;
+            const bool haveProbe = run_capture({"ffprobe", "-version"}, v) == 0;  // missing tool vs. unreadable file
+            *err = i18n::tr(haveProbe ? "core.media.ffprobe_unreadable" : "core.media.ffmpeg_missing");
+        }
         return std::nullopt;
     }
     std::string ext = extension_of(path);
@@ -734,11 +739,11 @@ std::optional<Plan> plan_media(const std::string& path, const PlanOptions& opts,
 
 std::string mode_name(Mode m) {
     switch (m) {
-        case Mode::Direct: return "direkt";
-        case Mode::Converted: return "umgewandelt";
-        case Mode::Remux: return "remux (Live)";
-        case Mode::Transcode: return "transkodiert (Live)";
-        case Mode::Visualize: return "Visualisierung (Live)";
+        case Mode::Direct: return i18n::tr("core.mode.direct");
+        case Mode::Converted: return i18n::tr("core.mode.converted");
+        case Mode::Remux: return i18n::tr("core.mode.remux");
+        case Mode::Transcode: return i18n::tr("core.mode.transcode");
+        case Mode::Visualize: return i18n::tr("core.mode.visualize");
     }
     return "?";
 }
@@ -854,9 +859,9 @@ std::string display_name(const std::string& entry) {
     if (!is_live_source(entry)) return basename_of(entry);
     size_t p = entry.find(kNameTag);
     if (p != std::string::npos) return entry.substr(p + kNameTag.size());
-    if (starts_with(entry, "pulse:")) return "PC-Ton";
-    if (starts_with(entry, "screen:")) return "PC-Bildschirm";
-    if (starts_with(entry, "phone:")) return "Handy (Bluetooth)";
+    if (starts_with(entry, "pulse:")) return i18n::tr("core.media.name.pc_sound");
+    if (starts_with(entry, "screen:")) return i18n::tr("core.media.name.screen");
+    if (starts_with(entry, "phone:")) return i18n::tr("core.media.name.phone");
     std::string host = entry.substr(entry.find("//") + 2);  // radio without a name: its host
     return host.substr(0, host.find_first_of("/:?"));
 }
@@ -1065,9 +1070,19 @@ std::vector<std::string> h264_args(const std::string& encoder, const H264Params&
         // low latency: no B-frames and no look-ahead, but whole frames and the normal rate buffer.
         // (x264's "zerolatency" – sliced frames, tiny buffer – made the TV's sound stutter; measured 2026-11-04:
         //  normal ~14 s delay, this ~7 s, clean sound)
-        if (p.low_latency) a.insert(a.end(), {"-bf", "0", "-x264-params", "rc-lookahead=0:sync-lookahead=0:sliced-threads=0"});
-        else if (p.film) a.insert(a.end(), {"-tune", "film"});
-        if (!p.frame_packing.empty()) a.insert(a.end(), {"-x264-params", "frame-packing=" + p.frame_packing});
+        // (one -x264-params only: a second one replaces the first – 3D live streams lost their low-latency settings)
+        std::string xp;
+        if (p.low_latency) {
+            a.insert(a.end(), {"-bf", "0"});
+            xp = "rc-lookahead=0:sync-lookahead=0:sliced-threads=0";
+        } else if (p.film) a.insert(a.end(), {"-tune", "film"});
+        if (!p.frame_packing.empty()) xp += (xp.empty() ? "" : ":") + std::string("frame-packing=") + p.frame_packing;
+        if (p.ramp_frames > 1) {  // first half at ~1/3 of the bits, second half at ~2/3, then full quality
+            const int h = p.ramp_frames / 2;
+            xp += (xp.empty() ? "" : ":") + std::string("zones=0,") + std::to_string(h - 1) + ",b=0.35/" + std::to_string(h) + "," +
+                  std::to_string(p.ramp_frames - 1) + ",b=0.65";
+        }
+        if (!xp.empty()) a.insert(a.end(), {"-x264-params", xp});
     }
     a.insert(a.end(), {"-profile:v", p.profile, "-level", p.level, "-g", std::to_string(p.gop)});
     return a;

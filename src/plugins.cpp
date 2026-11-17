@@ -3,6 +3,7 @@
 #include "plugins.hpp"
 
 #include "util.hpp"
+#include "i18n.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -108,11 +109,11 @@ const LgHost* init_host() {
 void* open_lib(const fs::path& p, std::string& err) {
 #ifdef _WIN32
     HMODULE m = LoadLibraryExW(p.wstring().c_str(), nullptr, LOAD_WITH_ALTERED_SEARCH_PATH);
-    if (!m) err = "Datei lässt sich nicht laden (Fehler " + std::to_string(GetLastError()) + ")";
+    if (!m) err = i18n::fmt("core.plugins.load_failed_code", {std::to_string(GetLastError())});
     return reinterpret_cast<void*>(m);
 #else
     void* m = ::dlopen(p.c_str(), RTLD_NOW | RTLD_LOCAL);
-    if (!m) err = std::string("Datei lässt sich nicht laden: ") + (::dlerror() ? ::dlerror() : "?");
+    if (!m) { const char* e = ::dlerror(); err = i18n::fmt("core.plugins.load_failed", {e ? e : "?"}); }
     return m;
 #endif
 }
@@ -157,10 +158,10 @@ Plugin load_one(const fs::path& file, bool user, const LgHost* host) {
     void* lib = open_lib(file, p.error);
     if (!lib) return p;
     auto init = reinterpret_cast<LgPluginInitFn>(find_sym(lib, LGCAST_PLUGIN_ENTRY));
-    if (!init) { p.error = "Kein LG-Cast-Plugin (Funktion lgcast_plugin_init fehlt)"; close_lib(lib); return p; }
+    if (!init) { p.error = i18n::tr("core.plugins.no_plugin"); close_lib(lib); return p; }
     const LgPluginInfo* info = init(host);
     if (!info || info->struct_size < sizeof(LgPluginInfo) - sizeof(uint32_t) - sizeof(void*) || !info->id || !*info->id) {
-        p.error = "Plugin hat sich nicht angemeldet (passt vermutlich nicht zu dieser LG-Cast-Version)";
+        p.error = i18n::tr("core.plugins.no_register");
         return p;  // library stays loaded: it may have started something
     }
     p.id = info->id;
@@ -171,13 +172,11 @@ Plugin load_one(const fs::path& file, bool user, const LgHost* host) {
     p.api = info->api_version;
     p.min_api = info->min_api ? info->min_api : info->api_version;
     if (p.api < LGCAST_PLUGIN_API_OLDEST) {
-        p.error = "Plugin ist zu alt (Schnittstelle " + std::to_string(p.api) + ", diese LG-Cast-Version lädt ab " +
-                  std::to_string(LGCAST_PLUGIN_API_OLDEST) + ")";
+        p.error = i18n::fmt("core.plugins.too_old", {std::to_string(p.api), std::to_string(LGCAST_PLUGIN_API_OLDEST)});
         return p;
     }
     if (p.min_api > LGCAST_PLUGIN_API) {
-        p.error = "Plugin braucht eine neuere LG-Cast-Version (Schnittstelle " + std::to_string(p.min_api) +
-                  ", vorhanden " + std::to_string(LGCAST_PLUGIN_API) + ")";
+        p.error = i18n::fmt("core.plugins.too_new", {std::to_string(p.min_api), std::to_string(LGCAST_PLUGIN_API)});
         return p;
     }
     std::set<std::string> seen;
@@ -229,6 +228,8 @@ Plugin load_one(const fs::path& file, bool user, const LgHost* host) {
         p.ext.push_back(std::move(x));
     }
     p.loaded = true;
+    // translations shipped with the plugin: "<file name>.<code>.json" next to the library
+    i18n::add_plugin_files((file.parent_path() / file.stem()).u8string());
     return p;
 }
 
@@ -428,12 +429,12 @@ Filters media_filters(bool video, bool live) {
 
 const char* type_name(uint32_t type) {
     switch (type) {
-        case LG_EXT_VISUALIZATION: return "Visualisierung";
-        case LG_EXT_THEME: return "Theme";
-        case LG_EXT_MEDIA_FILTER: return "Audio-/Videofilter";
-        case LG_EXT_SLIDE_TRANSITION: return "Diashow-Übergang";
-        case LG_EXT_PHOTO_FILTER: return "Fotofilter";
-        case LG_EXT_TV_CONTROL: return "TV-Steuerung";
+        case LG_EXT_VISUALIZATION: return i18n::tr("core.plugins.type.visualization");
+        case LG_EXT_THEME: return i18n::tr("core.plugins.type.theme");
+        case LG_EXT_MEDIA_FILTER: return i18n::tr("core.plugins.type.media_filter");
+        case LG_EXT_SLIDE_TRANSITION: return i18n::tr("core.plugins.type.slide_transition");
+        case LG_EXT_PHOTO_FILTER: return i18n::tr("core.plugins.type.photo_filter");
+        case LG_EXT_TV_CONTROL: return i18n::tr("core.plugins.type.tv_control");
     }
     return "?";
 }

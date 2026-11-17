@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 Patrick Baumgartner
 #include "vizdialog.hpp"
+#include "i18n_qt.hpp"
 #include "theme.hpp"
 #include "vizrunner.hpp"
 #include "widgets.hpp"
@@ -70,7 +71,7 @@ void VizScreen::paintEvent(QPaintEvent*) {
 // ------------------------------------------------------------------ dialog ---
 
 VizDialog::VizDialog(QStringList audioFiles, QWidget* parent) : QDialog(parent), audio_(std::move(audioFiles)) {
-    setWindowTitle(QStringLiteral("Visualisierungen – LG Cast"));
+    setWindowTitle(T("viz.window_title"));
     resize(1160, 820);
     runner_ = new VizRunner(this);
 
@@ -83,10 +84,10 @@ VizDialog::VizDialog(QStringList audioFiles, QWidget* parent) : QDialog(parent),
     root->setSpacing(12);
 
     auto* head = new QHBoxLayout;
-    head->addWidget(new GradientTitle(QStringLiteral("Visualisierungen"), bg));
+    head->addWidget(new GradientTitle(T("viz.title"), bg));
     head->addStretch();
-    enabled_ = new QCheckBox(QStringLiteral("Musik als Visualisierung abspielen"), bg);
-    enabled_->setToolTip(QStringLiteral("Aus: Musik wird ohne Bild abgespielt"));
+    enabled_ = new QCheckBox(T("viz.enabled"), bg);
+    enabled_->setToolTip(T("viz.enabled_tip"));
     head->addWidget(enabled_);
     root->addLayout(head);
 
@@ -100,7 +101,7 @@ VizDialog::VizDialog(QStringList audioFiles, QWidget* parent) : QDialog(parent),
     left->setMinimumWidth(400);
     auto* ll = new QVBoxLayout(left);
     ll->setContentsMargins(16, 14, 16, 14);
-    auto* fxTitle = new QLabel(QStringLiteral("EFFEKTE"), left);
+    auto* fxTitle = new QLabel(T("viz.section.effects"), left);
     fxTitle->setObjectName(QStringLiteral("sectionTitle"));
     ll->addWidget(fxTitle);
     list_ = new QListWidget(left);
@@ -126,30 +127,29 @@ VizDialog::VizDialog(QStringList audioFiles, QWidget* parent) : QDialog(parent),
     form->setVerticalSpacing(8);
     auto* modeRow = new QHBoxLayout;
     mode_ = new QComboBox(left);
-    mode_->addItem(QStringLiteral("Fester Effekt (ausgewählter)"), "fixed");
-    mode_->addItem(QStringLiteral("Zufällig pro Titel"), "random");
-    mode_->addItem(QStringLiteral("Wechseln alle …"), "cycle");
+    mode_->addItem(T("viz.mode.fixed"), "fixed");
+    mode_->addItem(T("viz.mode.random"), "random");
+    mode_->addItem(T("viz.mode.cycle"), "cycle");
     cycle_ = new QSpinBox(left);
     cycle_->setRange(10, 600);
     cycle_->setSuffix(QStringLiteral(" s"));
     modeRow->addWidget(mode_, 1);
     modeRow->addWidget(cycle_);
-    form->addRow(QStringLiteral("Modus"), modeRow);
+    form->addRow(T("viz.mode"), modeRow);
     res_ = new QComboBox(left);
-    res_->addItem(QStringLiteral("960 × 540 (schnell)"), QSize(960, 540));
+    res_->addItem(T("viz.res.fast"), QSize(960, 540));
     res_->addItem(QStringLiteral("1280 × 720 (HD)"), QSize(1280, 720));
     res_->addItem(QStringLiteral("1600 × 900 (HD+)"), QSize(1600, 900));
     res_->addItem(QStringLiteral("1920 × 1080 (Full HD)"), QSize(1920, 1080));
     res_->addItem(QStringLiteral("2560 × 1440 (QHD)"), QSize(2560, 1440));
     res_->addItem(QStringLiteral("3840 × 2160 (4K UHD)"), QSize(3840, 2160));
     fps_ = new QComboBox(left);
-    for (int f : {25, 30, 50, 60}) fps_->addItem(QStringLiteral("%1 Bilder/s").arg(f), f);
+    for (int f : {25, 30, 50, 60}) fps_->addItem(T("viz.fps").arg(f), f);
     auto* resRow = new QHBoxLayout;
     resRow->addWidget(res_, 1);
     resRow->addWidget(fps_);
-    form->addRow(QStringLiteral("Auflösung"), resRow);
-    resHint_ = new QLabel(QStringLiteral("Über Full HD: max. 30 Bilder/s, Effekte werden intern in halber Auflösung "
-                                         "berechnet und hochskaliert. Nur für Fernseher mit 4K-H.264 (Level 5.1)."),
+    form->addRow(T("viz.resolution"), resRow);
+    resHint_ = new QLabel(T("viz.res_hint"),
                           left);
     resHint_->setObjectName(QStringLiteral("dim"));
     resHint_->setWordWrap(true);
@@ -157,7 +157,7 @@ VizDialog::VizDialog(QStringList audioFiles, QWidget* parent) : QDialog(parent),
     form->addRow(QString(), resHint_);
     palette_ = new QComboBox(left);
     for (const auto& p : vizPalettes()) palette_->addItem(p.second, p.first);
-    form->addRow(QStringLiteral("Farben"), palette_);
+    form->addRow(T("viz.colors"), palette_);
     auto* sensRow = new QHBoxLayout;
     sens_ = new QSlider(Qt::Horizontal, left);
     sens_->setRange(40, 250);
@@ -165,39 +165,40 @@ VizDialog::VizDialog(QStringList audioFiles, QWidget* parent) : QDialog(parent),
     sensLabel_->setMinimumWidth(42);
     sensRow->addWidget(sens_, 1);
     sensRow->addWidget(sensLabel_);
-    form->addRow(QStringLiteral("Empfindlichkeit"), sensRow);
+    form->addRow(T("viz.sensitivity"), sensRow);
     quality_ = new QComboBox(left);
-    quality_->addItem(QStringLiteral("Schnell (wenig CPU)"), "fast");
-    quality_->addItem(QStringLiteral("Ausgewogen"), "balanced");
-    quality_->addItem(QStringLiteral("Hoch (schärferes Bild)"), "high");
-    form->addRow(QStringLiteral("Bildqualität"), quality_);
-    title_ = new QCheckBox(QStringLiteral("Künstler && Titel am Anfang einblenden"), left);
+    quality_->addItem(T("viz.quality.fast"), "fast");
+    quality_->addItem(T("viz.quality.balanced"), "balanced");
+    quality_->addItem(T("viz.quality.high"), "high");
+    form->addRow(T("viz.quality"), quality_);
+    title_ = new QCheckBox(T("viz.show_title"), left);
     form->addRow(QString(), title_);
-    cover_ = new QCheckBox(QStringLiteral("Albumcover mit dem Titel einblenden"), left);
-    cover_->setToolTip(QStringLiteral("Eingebettetes Cover oder cover.jpg / folder.jpg im Ordner des Liedes"));
+    cover_ = new QCheckBox(T("viz.show_cover"), left);
+    cover_->setToolTip(T("viz.show_cover_tip"));
     form->addRow(QString(), cover_);
-    karaoke_ = new QCheckBox(QStringLiteral("Songtexte (.lrc) als Karaoke anzeigen"), left);
-    karaoke_->setToolTip(QStringLiteral("Liegt neben dem Lied eine gleichnamige .lrc-Datei, läuft der Text synchron mit"));
+    karaoke_ = new QCheckBox(T("viz.karaoke"), left);
+    karaoke_->setToolTip(T("viz.karaoke_tip"));
     form->addRow(QString(), karaoke_);
-    lyricsOnline_ = new QCheckBox(QStringLiteral("Fehlende Songtexte online suchen (lrclib.net)"), left);
-    lyricsOnline_->setToolTip(QStringLiteral("Sucht zu Interpret + Titel einen zeitgestempelten Songtext in der freien Datenbank lrclib.net\n"
-                                             "und speichert ihn in ~/.cache/lgcast/lyrics. Lokale .lrc-Dateien haben Vorrang."));
+    lyricsOnline_ = new QCheckBox(T("viz.lyrics_online"), left);
+    lyricsOnline_->setToolTip(T("viz.lyrics_online_tip"));
     form->addRow(QString(), lyricsOnline_);
+    songInfoOnline_ = new QCheckBox(T("viz.songinfo_online"), left);
+    songInfoOnline_->setToolTip(T("viz.songinfo_online_tip"));
+    form->addRow(QString(), songInfoOnline_);
 
     // stereoscopic 3D
-    stereo_ = new QCheckBox(QStringLiteral("3D für 3D-Fernseher (Brille)"), left);
-    stereo_->setToolTip(QStringLiteral("Jedes Auge bekommt ein eigenes Bild – Effekte erhalten echte Tiefe"));
+    stereo_ = new QCheckBox(T("viz.stereo"), left);
+    stereo_->setToolTip(T("viz.stereo_tip"));
     form->addRow(QStringLiteral("3D"), stereo_);
     stereoRow_ = new QWidget(left);
     auto* sr = new QHBoxLayout(stereoRow_);
     sr->setContentsMargins(0, 0, 0, 0);
     stereoFormat_ = new QComboBox(stereoRow_);
-    stereoFormat_->addItem(QStringLiteral("Oben/Unten (empfohlen)"), "tab");
-    stereoFormat_->addItem(QStringLiteral("Nebeneinander"), "sbs");
-    stereoFormat_->setToolTip(QStringLiteral("Oben/Unten: volle 1920 Pixel Breite pro Auge – ideal für passive LG Cinema 3D.\n"
-                                             "Nebeneinander: für Fernseher mit Shutterbrille."));
+    stereoFormat_->addItem(T("viz.stereo.tab"), "tab");
+    stereoFormat_->addItem(T("viz.stereo.sbs"), "sbs");
+    stereoFormat_->setToolTip(T("viz.stereo_format_tip"));
     sr->addWidget(stereoFormat_, 1);
-    sr->addWidget(new QLabel(QStringLiteral("Tiefe"), stereoRow_));
+    sr->addWidget(new QLabel(T("viz.depth"), stereoRow_));
     depth_ = new QSlider(Qt::Horizontal, stereoRow_);
     depth_->setRange(10, 100);
     depth_->setMinimumWidth(90);
@@ -214,33 +215,32 @@ VizDialog::VizDialog(QStringList audioFiles, QWidget* parent) : QDialog(parent),
     right->setObjectName(QStringLiteral("panel"));
     auto* rl = new QVBoxLayout(right);
     rl->setContentsMargins(16, 14, 16, 14);
-    auto* pvTitle = new QLabel(QStringLiteral("LIVE-VORSCHAU"), right);
+    auto* pvTitle = new QLabel(T("viz.section.preview"), right);
     pvTitle->setObjectName(QStringLiteral("sectionTitle"));
     rl->addWidget(pvTitle);
     screen_ = new VizScreen(right);
     rl->addWidget(screen_, 1);
     auto* musicRow = new QHBoxLayout;
-    musicRow->addWidget(new QLabel(QStringLiteral("Vorschau-Musik"), right));
+    musicRow->addWidget(new QLabel(T("viz.preview_music"), right));
     music_ = new QComboBox(right);
     music_->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
     music_->setMinimumContentsLength(24);
     musicRow->addWidget(music_, 1);
-    auto* pick = new QPushButton(QStringLiteral("Datei …"), right);
+    auto* pick = new QPushButton(T("viz.pick_file"), right);
     musicRow->addWidget(pick);
     rl->addLayout(musicRow);
-    auto* hint = new QLabel(QStringLiteral("Die Vorschau ist stumm – auf dem Fernseher läuft die Musik mit."), right);
+    auto* hint = new QLabel(T("viz.preview_hint"), right);
     hint->setObjectName(QStringLiteral("dim"));
     rl->addWidget(hint);
 
     // drops
     auto* dropHead = new QHBoxLayout;
-    auto* dropTitle = new QLabel(QStringLiteral("DROPS"), right);
+    auto* dropTitle = new QLabel(T("viz.section.drops"), right);
     dropTitle->setObjectName(QStringLiteral("sectionTitle"));
     dropHead->addWidget(dropTitle);
     dropHead->addStretch();
-    drops_ = new QCheckBox(QStringLiteral("Drops erkennen und inszenieren"), right);
-    drops_->setToolTip(QStringLiteral("Erkennt bis zu 2 s im Voraus, wenn nach einer Pause der Bass wieder einsetzt.\n"
-                                      "Pro Drop wird zufällig eine der aktivierten Arten gewählt."));
+    drops_ = new QCheckBox(T("viz.drops"), right);
+    drops_->setToolTip(T("viz.drops_tip"));
     dropHead->addWidget(drops_);
     rl->addLayout(dropHead);
     dropBox_ = new QWidget(right);
@@ -261,7 +261,7 @@ VizDialog::VizDialog(QStringList audioFiles, QWidget* parent) : QDialog(parent),
 
     auto* foot = new QHBoxLayout;
     foot->addStretch();
-    auto* close = new QPushButton(QStringLiteral("Schließen"), bg);
+    auto* close = new QPushButton(T("viz.close"), bg);
     close->setDefault(true);
     foot->addWidget(close);
     root->addLayout(foot);
@@ -291,6 +291,7 @@ VizDialog::VizDialog(QStringList audioFiles, QWidget* parent) : QDialog(parent),
     connect(cover_, &QCheckBox::toggled, this, [this] { commit(); restartPreview(); });
     connect(karaoke_, &QCheckBox::toggled, this, [this] { commit(); restartPreview(); });
     connect(lyricsOnline_, &QCheckBox::toggled, this, [this] { commit(); restartPreview(); });
+    connect(songInfoOnline_, &QCheckBox::toggled, this, [this] { commit(); restartPreview(); });
     connect(stereo_, &QCheckBox::toggled, this, [this](bool on) {
         // both eyes share one frame – use the full 1920×1080 the TV can take
         if (on && res_->currentData().toSize().height() < 1080) {
@@ -320,8 +321,8 @@ VizDialog::VizDialog(QStringList audioFiles, QWidget* parent) : QDialog(parent),
     });
     connect(music_, &QComboBox::activated, this, [this] { restartPreview(); });
     connect(pick, &QPushButton::clicked, this, [this] {
-        QString f = QFileDialog::getOpenFileName(this, QStringLiteral("Vorschau-Musik"), QString(),
-                                                 QStringLiteral("Audio (*.mp3 *.wav *.flac *.ogg *.opus *.m4a *.aac)"));
+        QString f = QFileDialog::getOpenFileName(this, T("viz.preview_music"), QString(),
+                                                 T("viz.audio_filter"));
         if (f.isEmpty()) return;
         music_->insertItem(1, QFileInfo(f).fileName(), f);
         music_->setCurrentIndex(1);
@@ -336,7 +337,7 @@ void VizDialog::setAudioFiles(const QStringList& files) {
     QString cur = music_->currentData().toString();
     QSignalBlocker b(music_);
     music_->clear();
-    music_->addItem(QStringLiteral("Demo-Beat (synthetisch)"), QString());
+    music_->addItem(T("viz.demo_beat"), QString());
     for (const QString& f : files) music_->addItem(QFileInfo(f).fileName(), f);
     int idx = music_->findData(cur);
     music_->setCurrentIndex(idx >= 0 ? idx : (files.isEmpty() ? 0 : 1));
@@ -367,6 +368,7 @@ void VizDialog::load() {
     cover_->setChecked(cfg_.cover);
     karaoke_->setChecked(cfg_.karaoke);
     lyricsOnline_->setChecked(cfg_.lyricsOnline);
+    songInfoOnline_->setChecked(cfg_.songInfoOnline);
     lyricsOnline_->setEnabled(cfg_.karaoke);
     stereo_->setChecked(cfg_.stereo);
     drops_->setChecked(cfg_.drops);
@@ -427,6 +429,7 @@ void VizDialog::commit() {
     cfg_.cover = cover_->isChecked();
     cfg_.karaoke = karaoke_->isChecked();
     cfg_.lyricsOnline = lyricsOnline_->isChecked();
+    cfg_.songInfoOnline = songInfoOnline_->isChecked();
     lyricsOnline_->setEnabled(cfg_.karaoke);
     cfg_.stereo = stereo_->isChecked();
     cfg_.drops = drops_->isChecked();

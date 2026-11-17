@@ -10,6 +10,10 @@
 #include "controller.hpp"
 #include "mainwindow.hpp"
 #include "plugins.hpp"
+#include "util.hpp"
+#include "i18n.hpp"
+#include "plugins.hpp"
+#include "ffmpegsetup.hpp"
 #include "media.hpp"
 #include "settings.hpp"
 #include "widgets.hpp"
@@ -30,6 +34,9 @@
 #include <unistd.h>
 
 int main(int argc, char** argv) {
+    lgcast::use_tools_dir();  // LG Cast's own ffmpeg (set up from the GUI) comes first
+    lgcast::i18n::init();      // language: configured / system (language/<code>.json)
+    lgcast::plugins::all();    // load plugins (and their translations) once, before threads start
     QApplication app(argc, argv);
     // Qt applies the user's locale (e.g. de_DE: "0,5"). Numbers handed to ffmpeg or parsed
     // from ffprobe/UPnP must use '.', so keep LC_NUMERIC at "C".
@@ -47,6 +54,7 @@ int main(int argc, char** argv) {
     for (int i = 1; i < args.size(); ++i) {
         const QString& a = args[i];
         if (a == QLatin1String("--minimized")) minimized = true;
+        else if (a == QLatin1String("--restarted")) continue;
         else if (a == QLatin1String("--play")) action = QStringLiteral("play");
         else if (a == QLatin1String("--add")) action = QStringLiteral("add");
         else if (a == QLatin1String("--next")) action = QStringLiteral("next");
@@ -74,6 +82,14 @@ int main(int argc, char** argv) {
     const QString user = QString::number(getuid());
 #endif
     const QString sockName = QStringLiteral("lgcast-gui-%1%2").arg(user, qEnvironmentVariable("LGCAST_INSTANCE"));
+    if (args.contains(QStringLiteral("--restarted")))  // restart (e.g. new language): let the old instance finish first
+        for (int i = 0; i < 40; ++i) {
+            QLocalSocket old;
+            old.connectToServer(sockName);
+            if (!old.waitForConnected(150)) break;
+            old.disconnectFromServer();
+            QThread::msleep(150);
+        }
     {
         QLocalSocket probe;
         probe.connectToServer(sockName);
@@ -97,6 +113,8 @@ int main(int argc, char** argv) {
     worker.start();
 
     MainWindow window(controller, minimized && files.isEmpty());
+    if (qEnvironmentVariable("LGCAST_SCREENSHOT").isEmpty() || qEnvironmentVariable("LGCAST_SCREENSHOT_WHAT") == QLatin1String("ffmpeg"))
+        ffmpegsetup::checkAtStart(&window);  // FFmpeg missing: explain and offer to set it up
 
     QSettings s;
     QString loc = s.value("device/location").toString(), name = s.value("device/name").toString();
@@ -140,6 +158,8 @@ int main(int argc, char** argv) {
                 std::_Exit(0);
             });
         }
+        if (qEnvironmentVariable("LGCAST_SCREENSHOT_WHAT") == QLatin1String("ffmpegsetup"))  // licence dialog of the set-up
+            QTimer::singleShot(800, &window, [&window] { ffmpegsetup::runSetup(&window); });
         if (qEnvironmentVariable("LGCAST_SCREENSHOT_WHAT") == QLatin1String("plugintoggle"))  // switch a plugin off at runtime
             QTimer::singleShot(1200, &window, [&window] {
                 lgcast::plugins::set_enabled(qEnvironmentVariable("LGCAST_SCREENSHOT_PLUGIN").toStdString(), false);

@@ -65,10 +65,13 @@ kodiert Bild + Original-Ton live als H.264/AAC – Bild und Ton sind dadurch imm
 | Glühwürmchen | Sommernacht über einer Wiese mit Baumreihe, Mond und Nebel: hunderte Glühwürmchen blinken – bei jedem Beat die, die zu seinem Klang passen; Gras wiegt sich mit den Mitten, beim Drop leuchten alle auf und steigen |
 | Vulkan | Nachts am Vulkan: eine Lavafontäne spielt mit dem Bass, Beats werfen Lavabrocken hoch; Lavaflüsse mit dunkler Kruste und glühenden Rissen kriechen die Flanken hinab, die Aschesäule wird von unten rot angeleuchtet; im Aufbau glüht der Krater und der Boden bebt, beim Drop Ausbruch mit Druckwelle durch die Wolken und Vulkanblitzen |
 | Wüstennacht | Tiefflug über mondbeschienene Dünen mit scharfen Kämmen – die Kamera weicht den Dünen aus und kurvt durch die Täler; die Sterne leuchten mit dem Spektrum (links Bass … rechts Höhen), helle Beats schicken Sternschnuppen, die Mitten wehen Sand über den Boden, das Tempo folgt dem Bass; beim Drop ein Meteorschauer mit Feuerkugel |
-| Flüssigmetall | Chromkugel mit spiegelnder Oberfläche: das Spektrum drückt einen Kranz aus Tropfen heraus wie bei Ferrofluid, Satelliten-Tropfen kreisen, verschmelzen und werden im Beat weggeschleudert; beim Drop zerspritzt sie in viele Tröpfchen |
+| Flüssigmetall | Chrom-Ferrofluid in 3D: 32 spitze Stacheln rundum wachsen mit ihrem Frequenzband und wandern beim Drehen um den Tropfen (nach vorn/hinten gedrehte ziehen sich ein); Satelliten-Tropfen kreisen auf schrägen Bahnen vor und hinter dem Körper (in 3D mit echter Tiefe, die hinteren verdeckt); jeder Beat schickt eine Welle über das Chrom, die Studiolichter in der Spiegelung drehen sich, im Aufbau zittert er; beim Drop spritzen Tropfen auf den Zuschauer zu |
 | Fraktalflug | endloser Zoom ins Apfelmännchen zu immer neuen Stellen, Tempo nach dem Bass, Farben rollen im Takt, beim Drop ein Geschwindigkeitsschub; passt die Auflösung automatisch an die CPU an |
 | Würfelwand | Wand aus 220 Würfeln: jede Spalte drückt mit ihrem Frequenzband heraus (Bass in der Mitte), Beats schicken Wellen durch die Wand, beim Drop fliegt sie auseinander und baut sich wieder auf; die Kamera fliegt alle 8 Beats in eine neue Einstellung (steil von der Seite, von oben/unten, nah an einen Teil der Wand), im Aufbau fährt sie heran |
 | DJ-Pult | aus Sicht des DJs: zwei Player mit drehenden Jogwheels, auf dem Display des laufenden Players zieht die echte Wellenform vorbei, Mischpult mit Pegeln und Fadern; alle 32 Beats blendet der DJ aufs andere Deck über; dahinter springt die Menge im Takt in die Höhe, Lichtkegel von der Traverse und vom Boden schwenken durch den Nebel, eine Lichterorgel spielt Bässe/Mitten/Höhen, Lauflichter jagen über Traverse und Pultkante, die Discokugel wirft Lichtpunkte durch den Raum; im Aufbau gehen die Hände langsam hoch, beim Drop Strobo |
+| Feuertiere | Tiere aus Neonlinien (Kontur und Innenzeichnung), die brennen wie Ghost Rider: Flammen züngeln aus den Linien nach oben, stärker mit dem Bass, beim Drop geht das ganze Tier in Flammen auf und die Augen glühen; aufsteigende Glut, Hitzeflimmern. Alle 16 Takte ein anderes Tier: ein **Leopard** (aus einem Skelett gezeichnet, mit Rosetten, Schnurrhaaren und langem Schwanz) sprintet im Galopp – ein Sprung pro Beat – oder schleicht bei ruhiger Musik tief geduckt durch die nächtliche Savanne mit Mond, Akazien und vorbeiziehendem Gras; ein **Turmfalke** steht im Rüttelflug am Nachthimmel zwischen ziehenden Wolken (Federn und Schwanzbänderung gezeichnet), Flügelschlag im Takt |
+| Eine Linie | eine einzige Neonlinie auf dunklem Grund ist der Boden (sanfte Hügel bis zum Bildrand) und wächst zu Figuren, die im Takt leben: Spaziergänger, Tänzer, Reiter auf galoppierendem Pferd, Katze mit schwingendem Schwanz, Vogel an der Schnur, Haus mit Rauch, Auto mit rollenden Rädern, schlagendes Herz, wiegender Baum, springender Delfin, Hund (wedelt, bellt auf dem Beat), zwei Augen (blicken umher, blinzeln), hüpfende Musiknoten, Bassboxen (Membranen pumpen), ein rundlicher Kerl mit winkenden Händen, ein Turmfalke im Rüttelflug, von vorn (weit ausgebreitete Flügel mit gefingerten Spitzen, Kopf mit Augen und Hakenschnabel, hängende Beine mit Krallen, gefächerter Schwanz; die Linie läuft in die linke Flügelspitze und aus der rechten wieder hinaus, der Schwanz hängt unter die Linie; er schlägt im Takt mit den Flügeln, bei lauter Musik doppelt so schnell, neigt sich alle zwei Takte etwas und dreht den Kopf) – alles ein durchgehender Strich; die Linie ist dünn und hell, um sie ein weicher Lichtschein (Bloom), der auf dem Beat aufblüht; lange Leuchtspuren ziehen wirbelnd nach außen (wie bei Traumwelle), dahinter ein Flug durch Lichtpunkte und Neonringe, die aus der Tiefe herankommen – in 3D von weit hinter bis vor den Bildschirm; beim Auto ziehen Bäume, Häuser und Laternen vorbei, beim Reiter (abwechselnd Trab und Galopp) Bäume, Felsen und Büsche; in der Begegnung trägt sie Pferdeschwanz oder Schleife; alle 8 Takte verwandelt sich die Linie in die nächste Figur; dazwischen kleine Szenen über mehrere Takte – eine Wanderung über Berg und Tal (die Landschaft zieht unter der Figur durch), zwei begegnen sich, prallen zusammen, die Kamera wirbelt immer schneller, dann kommen sie sich näher und ein Herz steigt aus der Linie, jemand läuft frontal auf die Kamera zu, bis er das Bild füllt; die Kamera kreist um die Ebene der Linie (still, langsam, schnell oder pendelnd, Tempo nach den Beats der letzten 3 s), die Linie pulsiert auf dem Beat, beim Drop springt sie zu einem Ring, der mit dem Spektrum pulsiert; Leuchtspuren driften nach außen, im Hintergrund blitzen Lichter auf dem Beat |
+| Tanzfläche | Silhouetten-Tänzer mit farbigem Randlicht auf einer Leuchtfliesen-Tanzfläche, Scheinwerfer werfen Lichtkegel durch den Nebel und Lichtflecken auf den Boden; der Tanzstil kommt aus dem Genre-Tag (bei Jumpstyle auch aus dem Titel) oder wird aus dem Klang geschätzt (Tempo, Hi-Hats auf den Achteln, Offbeat-Percussion, Sub-Bass, Unruhe der oberen Mitten, rauschartig-gleichmäßige Gitarrenwand): **Clubtanz** (Menge mit Bounce, Step-Touch, Fist-Pump, Disco-Pointing, Running Man, Hüftkreisen; beim Drop springen alle), **Pop** (Solotänzerin, bei mehr Energie mit zwei Backgroundtänzerinnen: Hüftschwung mit Arm über dem Kopf, „Pyramide“ mit Körperwelle, Drehung und Po-Wackeln mit dem Rücken zur Kamera, Hände am Körper entlang, Bauchtanz-Shimmy) – Pop und Club wechseln sich ab, **Breakdance** (1–5 B-Boys, synchron oder im Kanon: Toprock, Roboter, Arm-Move hinter dem Rücken, Six-Step, Windmühle, Schildkröte, Freeze, Headspin; harte Kameraschnitte alle 8 Beats, beim Drop *Bullet-Time* – der Solist friert in der Luft ein, die Kamera kreist um ihn), **Lambada** (eng umschlungen, Beine ineinander, seine Hände an ihrer Hüfte, sie wackelt mit dem Po; Drehung unter seiner Hand, Dip) und **Tango** (Promenade, Kopfdrehungen, Gancho, Dip) – Latin-Lieder wechseln zufällig zwischen beiden, **Headbangen** (Nicken, Kreisen aus der halben Hocke, seitliches Peitschen, Luftgitarre, fliegende Haare), **Schmusetanz** für langsame Lieder, **Jumpstyle** (links-links-links, rechts-rechts, Kick, dazu halbe und ganze Drehungen, Vierteldrehungen bei jedem Sprung, Kick mit Drehung), **Rockband** für Rock (Schlagzeuger am Drumset, Gitarrist und Bassist, Sänger am Mikroständer; Balladen ruhig, laute Stellen mit Kopfnicken, beim Drop Rock-Posen; wechselt mit Headbangen, bei Balladen gelegentlich statt Schmusetanz), **Rap** (ein oder zwei Rapper, Mikro am Mund, gehen auf jedem Beat in die Knie, der freie Arm hackt weit hoch und runter, zeigt ins Publikum, winkt; wechselt mit Breakdance), **Ballett** für Klassik (Ballerinen im Tutu: Port de bras mit Plié und Relevé, Arabesque, Pirouetten, Pas de bourrée, beim Drop Grand jeté), **Kawaii-Metal** (drei Idols mit Zöpfen: Herz über dem Kopf, Katzenpfoten, Idol-Sprünge – dann Headbangen mit fliegenden Zöpfen), **90er-Dance** (Sängerin, Rapper und zwei Backgroundtänzerinnen synchron: Arm-Rolls, Faust nach oben, Aerobic-Kicks, Hände hoch, Klatschen über dem Kopf), **Bhangra** (Gruppe im V: Glühbirnen-Drehung der Hände über dem Kopf, Schulter-Hüpfen, Sprünge auf einem Bein, halbe Hocke), **Hakken** für Gabber/Happy Hardcore (zwei Schritte pro Beat: Running Man, Fersenkicks, Seitkicks, Oberkörper fast ruhig, Fäuste pumpen), **Rock'n'Roll** (Jive-Paare: Triple-Steps, Rock-Step, Flick-Kick, sie dreht sich unter seinem Arm, beim Drop Hebefigur; wechselt mit der Rockband), **Schunkeln** für Schlager und Volksmusik (Reihe Arm in Arm, die hin und her schunkelt – oder eine Polonaise, die in einer Acht über die Fläche zieht), **70er-Disco** (Solotänzer mit Zeigefinger nach oben und quer zur Hüfte, Hustle, Bump mit Klatschen, Bus Stop mit Drehung, mit mehr Energie eine Tänzerreihe dahinter), **60er-Twist** für Twist, Beat, Surf und Motown (Partymenge: Twist bis ganz nach unten in die Knie und wieder hoch, Twist auf einem Bein, Go-Go-Figuren Swim, Monkey, Pony, Hitchhike, Watusi; wechselt mit Rock'n'Roll); die Epoche erkennt LG Cast auch am Erscheinungsjahr (Liedinfos online: Rock vor 1960 = Rock'n'Roll, Rock/Pop 1960–1966 = Twist, Dance/Pop 1974–1981 = Disco, Euro-Disco ab 1983 = Pop; Latin-Rock wie Santana spielt die Rockband); alle Bewegungen landen auf dem Beat |
 | Neon-Stadt | nasse Straße bei Nacht, langsame Fahrt zwischen Hochhäusern: jedes Leuchtschild (mit Schriftzeichen) hängt an einem eigenen Frequenzband – die Straße als Equalizer; Hi-Hats lassen sie flackern, der Beat lässt alle aufleuchten, Läden, Autos, Regen, alles glüht im Dunst und spiegelt sich verwischt im Asphalt; im Aufbau flackert der Strom, beim Drop ein Blitz |
 | Pulsar | rotierender Neutronenstern: seine zwei Lichtstrahlen zeigen genau auf jedem Beat zum Zuschauer (Lichtblitz) und beleuchten das Gas des Supernova-Rests; Magnetfeldlinien drehen mit, beim Drop eine Sternbeben-Schockwelle |
 | Rhythmus-Lauf | eine Leuchtfigur läuft vor einer Skyline, deren Häuser mit dem Spektrum wachsen; Hindernisse kommen genau auf den Beats an – tiefe Beats = Block (Sprung), helle = Laserschranke (Rutschen), gehaltener Bass = Lücke (Weitsprung) –, Lichtkugeln zwischen den Beats werden eingesammelt, beim Drop Leuchtspur |
@@ -102,6 +105,10 @@ max. 3 Blitze/s). Ein- und ausschaltbar im Optionsfenster unter „Drops“.
 Minuten und schaut so weit voraus, wie es den Ton zurückhält – *Optionen → Visualisierungen →
 Vorausschau bei Live-Quellen*: Radio 10 s (Standard; stört dort nicht), PC-Ton und Handy je 3 s
 (mehr = bessere Drops, aber Bild und Ton kommen entsprechend später; 0 = minimal, intern 0,6 s).
+
+**Sanfter Start** (*Optionen → Visualisierungen*, Standard 10 s, 0 = aus): Die ersten Sekunden jedes Streams
+laufen mit geringerer Bildqualität, damit der Fernseher seinen Puffer füllt, ohne dass der Ton stottert. In dieser
+Zeit kann das Bild etwas blockig sein. Mit Crossfade passiert das nur einmal am Anfang der Playlist.
 
 `lgcast-viz --input song.mp3 --structure` zeigt den erkannten Liedaufbau, `--analyze` die Analyse pro Bild.
 
@@ -145,6 +152,13 @@ Liedauswahl wieder, `-a ORDNER` nimmt andere Musik. `./demo-video.sh --help` zei
   Fehlt sie, sucht LG Cast (abschaltbar) in der freien Datenbank **lrclib.net** nach Interpret + Titel
   (passende Liedlänge) und speichert den Text in `~/.cache/lgcast/lyrics/`. Ohne Treffer wird 7 Tage
   lang nicht erneut gefragt.
+- **Liedinfos online** (*Visualisierung*, aus): für Lieder ohne Genre-Tag und für die Titel von
+  Internetradios fragt LG Cast die freie Datenbank **MusicBrainz** nach korrektem Interpret/Titel, Album,
+  Erscheinungsjahr und Genre (gesendet werden nur Interpret und Titel). Die Ergebnisse liegen in
+  `~/.cache/lgcast/songinfo/` – jedes Lied wird nur einmal abgefragt, ohne Treffer 7 Tage lang nicht erneut.
+  Die Tanzfläche tanzt dann zum Genre des Liedes; ein Genre-Tag in der Datei hat immer Vorrang, und eine
+  eindeutige Klanganalyse (Lambada, Gitarrenwand, Ballade) wird von einem allgemeinen Online-Genre nicht
+  überstimmt.
 - **Lautstärkeausgleich** (*Einstellungen*): jedes Lied wird einmal nach EBU R128 gemessen
   (im Hintergrund, gespeichert in `~/.cache/lgcast/loudness.tsv`) und auf −16 LUFS gebracht
   (max. −12/+9 dB, Limiter gegen Übersteuern) – auch pro Lied innerhalb von Überblend-Sitzungen.
@@ -187,6 +201,21 @@ Alle Einstellungen liegen im Optionsfenster (⚙ *Optionen …* im Hauptfenster 
 leeren), **Allgemein** (Theme, Autostart), **Plugins** (siehe unten) und **Über** (Version, Autor, Lizenz,
 verwendete Fremdsoftware). Das Hauptfenster behält einen
 Schnellzugriff für Nachtmodus, Lautstärkeausgleich und Serienmodus. Änderungen gelten sofort.
+
+## Sprachen
+
+Die Oberfläche gibt es auf Deutsch, Englisch, Französisch, Spanisch, Italienisch, Polnisch, Russisch und Japanisch –
+umschaltbar unter *Optionen › Allgemein › Sprache* (Standard: Systemsprache; gibt es sie nicht, Englisch). Die Texte
+liegen als `language/<code>.json` mit festen Kennungen vor (`"main.btn.play_tip": "Play / pause (Space)"`), dazu
+optional eine Flagge `language/<code>.png` (ohne zeigt die Auswahl einen Globus). Englisch ist die Grundsprache:
+fehlt eine Übersetzung, erscheint der englische Text. Eine weitere Sprache: `en.json` kopieren, umbenennen
+(z. B. `nl.json`), im `_meta`-Block den Namen eintragen und übersetzen – ohne Administratorrechte auch in
+`~/.local/share/lgcast/language` bzw. `%APPDATA%\lgcast\language`. Plugins können eigene Sprachdateien
+`<plugin-datei>.<code>.json` neben ihre Datei legen.
+
+Liedtexte, Titel und Fotobeschriftungen in anderen Schriften (Japanisch, Russisch, Punjabi, …) zeigt die
+Visualisierung mit einer passenden installierten Schrift an – pro Lied einmal gewählt; findet sich keine, bleibt
+die Zeile leer statt Kästchen zu zeigen.
 
 ## Plugins
 
@@ -393,6 +422,10 @@ Verzögerung wie beim PC-Ton (einige Sekunden – für Musik egal, für Videos a
   radio-browser.info, leer = beliebteste in Deutschland), Favoriten (★), eigene Stream-URLs.
   Läuft mit der Musik-Visualisierung; der Sendername fliegt als Titel ein.
   Radio-Playlisten (`.m3u` mit `http…`-Zeilen und `#EXTINF`-Namen) lassen sich laden und speichern.
+  Sendet der Stream Titel (ICY-Metadaten, fast alle Sender), zeigt LG Cast das laufende Lied im Fenster, im
+  Tray-Tooltip und für die Medientasten (MPRIS); mit Visualisierung wird jeder neue Titel auf dem Fernseher
+  eingeblendet – zeitgleich mit dem Ton, also nach dem Live-Vorlauf. Das Genre des Senders wird bewusst nicht
+  genutzt (Sender spielen gemischt, z. B. wegen Quoten), sondern nur das des einzelnen Liedes (*Liedinfos online*).
 - **PC-Ton auf den TV** (Monitor-Knopf): alles, was der PC gerade abspielt (YouTube, Spiele, …),
   wird von der Standard-Audioausgabe mitgeschnitten und auf den TV gestreamt – mit Visualisierung.
   Verzögerung ca. 7–10 s (der Fernseher puffert selbst ~5 s); am besten die PC-Lautsprecher stumm schalten (Echo).
@@ -490,6 +523,7 @@ Kopie und jeder Abwandlung erhalten bleiben und dort angezeigt werden, wo Hinwei
 
 Fremdsoftware: Qt 6 (LGPL v3, dynamisch eingebunden und austauschbar – das Windows-Paket legt die Qt-DLLs mit
 LGPL-/GPL-Text und Link zum Qt-Quellcode im Ordner `licenses` bei), FFmpeg und adb als eigenständige Programme, die aufgerufen
-und nicht eingebunden werden (Linux: Systempakete; das Windows-Paket legt sie mit ihren Lizenztexten im Ordner
-`licenses` bei), PipeWire (MIT) und optional libqrencode (LGPL 2.1). Übersicht im Optionsfenster unter **Über**.
+und nicht eingebunden werden (FFmpeg wird nicht mitgeliefert: Fehlt es, bietet LG Cast beim Start an, es
+einzurichten – nach Zustimmung zu seiner Lizenz; unter Windows per Download, unter Linux über die Paketverwaltung;
+adb liegt dem Windows-Paket mit Lizenztext bei), PipeWire (MIT) und optional libqrencode (LGPL 2.1). Übersicht im Optionsfenster unter **Über**.
 Genannte Marken (LG, Panasonic, Fire TV …) gehören ihren Inhabern; LG Cast ist kein Produkt dieser Hersteller.

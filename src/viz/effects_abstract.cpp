@@ -16,122 +16,234 @@ namespace {
 Rgb mix(const Rgb& a, const Rgb& b, float k) { return a * (1 - k) + b * k; }
 
 // ----------------------------------------------------------- Liquid metal ---
-// A chrome blob (2D metaballs, shaded as a reflective surface): the spectrum pushes spikes out of it like a
-// ferrofluid, satellite drops orbit and get thrown out on the beat, a drop splashes it into many droplets.
+// A chrome blob of ferrofluid floating in a dark studio. 32 spikes sit on a sphere around it (each one pushed
+// out by its band of the spectrum) and turn in 3D with it; satellite drops orbit on tilted rings in front of
+// and behind the body; every beat sends a ripple across the chrome, a build-up makes it tremble, a drop
+// splashes droplets towards the viewer. Shading: 2D metaball field → height → normal → reflected studio
+// (moving light panels, palette-coloured horizon). 3D: every element is shifted by its own depth, drops
+// behind the body are a separate layer the body covers, and the surface itself gets parallax from its height.
 class LiquidMetal : public Effect {
-    struct Ball { float x, y, vx, vy, r, ang, orbit, speed; };
+    struct Sat { float ang, orbit, speed, tilt, r; };                  // orbiting drop (ring tilted by `tilt`)
+    struct Drop { float x, y, z, vx, vy, vz, r, life; };              // splash droplet, 3D, in body radii
+    struct B { float x, y, r2; };
+    static constexpr int kSpikes = 32;
     int w_ = 0, h_ = 0;
     Canvas small_;
-    std::vector<Ball> sats_;
-    static constexpr int kSpikes = 24;
-    std::array<float, kSpikes> spike_{};  // how far each spike drop is pushed out (its band)
-    float spin_ = 0, flash_ = 0, swell_ = 0;
+    std::vector<Sat> sats_;
+    std::vector<Drop> drops_;
+    std::array<float, kSpikes> spike_{};
+    std::array<float, kSpikes * 3> dir_{};                            // spike directions (fibonacci sphere)
+    std::vector<float> prof_;                                         // outline profile of the current frame
+    float spin_ = 0, tilt_ = 0, flash_ = 0, swell_ = 0.15f, ripple_ = 9.f, rippleAmp_ = 0, envRot_ = 0, tens_ = 0;
 
 public:
     void resize(int w, int h) override {
         w_ = w; h_ = h;
         small_.resize((w + 1) / 2, (h + 1) / 2);
         sats_.clear();
-        for (int i = 0; i < 6; ++i)
-            sats_.push_back({0, 0, 0, 0, frand(0.035f, 0.065f), frand(0, kTau), frand(0.26f, 0.38f), frand(0.25f, 0.6f) * (i % 2 ? 1 : -1)});
+        for (int i = 0; i < 7; ++i)
+            sats_.push_back({frand(0, kTau), frand(1.7f, 2.4f), frand(0.35f, 0.8f) * (i % 2 ? 1 : -1), frand(-1.1f, 1.1f),
+                             frand(0.22f, 0.38f)});
+        for (int k = 0; k < kSpikes; ++k) {  // evenly spread directions
+            const float y = 1.f - 2.f * (k + 0.5f) / kSpikes, r = std::sqrt(1.f - y * y), th = k * 2.39996f;
+            dir_[size_t(k) * 3] = std::cos(th) * r; dir_[size_t(k) * 3 + 1] = y; dir_[size_t(k) * 3 + 2] = std::sin(th) * r;
+        }
+        drops_.clear();
     }
 
     void render(Canvas& c, const Analysis& a, const Palette& pal, double t, double dt, const View& v) override {
         const float fdt = float(dt), ft = float(t);
         const int W = small_.w, H = small_.h;
-        const float cx = W * 0.5f, cy = H * 0.47f;
+        const float cx = W * 0.5f, cy = H * 0.48f;
         if (v.primary && dt > 0) {
             const bool drop = drop_now(a, t, dt);
-            spin_ += fdt * (0.1f + 0.4f * a.mid);
+            tens_ += (a.tension - tens_) * std::min(1.f, fdt * 3.f);
+            spin_ += fdt * (0.15f + 0.5f * a.mid + 0.6f * tens_);
+            tilt_ = 0.35f * std::sin(ft * 0.21f);
+            envRot_ += fdt * (0.08f + 0.25f * a.level);
             flash_ = std::max(flash_ * std::pow(0.05f, fdt), a.beat ? 0.3f + 0.7f * a.beat_strength : 0.f);
-            swell_ += ((0.15f + 0.04f * a.bass) - swell_) * std::min(1.f, fdt * 8.f);
-            // ferrofluid spikes: small drops around the body, pushed out by their (mirrored) band
-            for (int k = 0; k < kSpikes; ++k) {
-                float b = band_at(a, float(k) / kSpikes);
-                spike_[size_t(k)] += (b * b - spike_[size_t(k)]) * std::min(1.f, fdt * 12.f);
+            swell_ += ((0.15f + 0.04f * a.bass + 0.03f * flash_) - swell_) * std::min(1.f, fdt * 8.f);
+            ripple_ += fdt;
+            rippleAmp_ *= std::pow(0.15f, fdt);
+            if (a.beat) { ripple_ = 0; rippleAmp_ = 0.4f + 0.6f * a.beat_strength; }
+            for (int k = 0; k < kSpikes; ++k) {  // each spike follows its band (mirrored spectrum around the sphere)
+                const float b = std::min(1.f, band_at(a, float(k) / kSpikes) * 1.6f);
+                const float want = std::pow(b, 1.3f) * (1.f + 0.5f * tens_);
+                spike_[size_t(k)] += (want - spike_[size_t(k)]) * std::min(1.f, fdt * (want > spike_[size_t(k)] ? 18.f : 7.f));
             }
-            for (auto& s : sats_) {  // orbit; beats throw them outwards, they drift back
+            for (auto& s : sats_) {  // orbit; a beat throws them outwards, they come back
                 s.ang += s.speed * fdt * (1.f + a.mid);
-                if (a.beat) s.orbit += 0.06f + 0.12f * a.beat_strength;
-                if (drop) { s.orbit += 0.5f; s.vx = frand(-0.8f, 0.8f); s.vy = frand(-1.2f, -0.3f); }
-                s.orbit += (0.3f - s.orbit) * std::min(1.f, fdt * 1.5f);
-                s.vx *= std::pow(0.2f, fdt); s.vy *= std::pow(0.2f, fdt);
-                s.x += s.vx * fdt; s.y += s.vy * fdt;
-                s.x *= std::pow(0.3f, fdt); s.y *= std::pow(0.3f, fdt);
+                if (a.beat) s.orbit += 0.25f + 0.45f * a.beat_strength;
+                s.orbit += (2.f - s.orbit) * std::min(1.f, fdt * 1.4f);
             }
-            if (drop) {  // splash: extra droplets that fly out and fall back in
-                for (int i = 0; i < 14; ++i) {
-                    float an = frand(0, kTau), sp = frand(0.5f, 1.3f);
-                    sats_.push_back({0, 0, std::cos(an) * sp, std::sin(an) * sp, frand(0.015f, 0.035f), an, 0.2f, 0});
+            if (drop) {  // splash: droplets burst out, many of them towards the viewer
+                for (int i = 0; i < 26; ++i) {
+                    const float an = frand(0, kTau), up = frand(-0.4f, 1.f), sp = frand(2.f, 5.f);
+                    drops_.push_back({0, 0, 0, std::cos(an) * sp * 0.8f, -up * sp * 0.7f, -frand(0.5f, 4.f), frand(0.12f, 0.3f), 0});
                 }
             }
-            while (sats_.size() > 6 && std::fabs(sats_.back().vx) + std::fabs(sats_.back().vy) < 0.05f &&
-                   std::fabs(sats_.back().x) + std::fabs(sats_.back().y) < 0.05f)
-                sats_.pop_back();
-        }
-        // ball centres in small-canvas pixels
-        struct B { float x, y, r2; };
-        std::vector<B> bs;
-        for (const auto& s : sats_) {
-            float ox = std::cos(s.ang) * s.orbit + s.x, oy = std::sin(s.ang) * s.orbit * 0.75f + s.y;
-            bs.push_back({cx + ox * H, cy + oy * H, (s.r * H) * (s.r * H)});
+            for (auto& d : drops_) {
+                d.life += fdt;
+                d.vy += 3.f * fdt;  // gravity (in body radii / s²)
+                d.x += d.vx * fdt; d.y += d.vy * fdt; d.z += d.vz * fdt;
+                if (d.life > 1.2f) { d.x *= std::pow(0.1f, fdt); d.y *= std::pow(0.1f, fdt); d.z *= std::pow(0.1f, fdt); }
+            }
+            drops_.erase(std::remove_if(drops_.begin(), drops_.end(), [](const Drop& d) {
+                             return d.life > 3.5f || d.z < -3.2f || (d.life > 1.5f && d.x * d.x + d.y * d.y + d.z * d.z < 0.3f);
+                         }),
+                         drops_.end());
         }
         const float R0 = swell_ * H;
+        // perspective: z in body radii, negative = towards the viewer
+        auto persp = [](float z) { return 6.f / std::max(1.5f, 6.f + z); };
+        // 3D: horizontal offset (small canvas px) for depth z (body radii); the blob floats a little in front
+        auto eyeShift = [&](float z) { return v.shift(std::clamp(-0.25f + z * 0.22f, -1.f, 1.f)) * 0.5f; };
+        const float tr = std::sin(ft * 41.f) * tens_ * 0.02f;  // tremble in the build-up
+        const float cs = std::cos(spin_), sn = std::sin(spin_), ct = std::cos(tilt_), st = std::sin(tilt_);
+        auto rot = [&](float x, float y, float z, float& ox, float& oy, float& oz) {  // spin around y, tilt around x
+            const float x1 = x * cs + z * sn, z1 = -x * sn + z * cs;
+            ox = x1; oy = y * ct - z1 * st; oz = y * st + z1 * ct;
+        };
+        // three layers: behind the body (covered by it), the body itself (merging), in front (over it, not merged)
+        std::vector<B> body, back, front;
+        auto add = [&](float x, float y, float z, float r) {
+            const float p = persp(z);
+            B b{cx + x * R0 * p + eyeShift(z), cy + y * R0 * p, (r * R0 * p) * (r * R0 * p)};
+            if (z > 0.9f) { back.push_back(b); return; }
+            if (z < -0.9f) { front.push_back(b); return; }
+            // in the body's plane but inside its outline: hidden in it – and a small ball there would only dent the
+            // shading (the height formula flattens out), so leave it out
+            if (x * x + y * y < 0.8f) return;
+            body.push_back(b);
+        };
+        // ferrofluid spikes: sharp peaks in the body's outline, one per spike that currently points sideways
+        // (spikes turned to the front/back retract; turning the blob moves them around the rim)
+        struct Spike { float th, amp; };
+        std::vector<Spike> spikes;
         for (int k = 0; k < kSpikes; ++k) {
-            float th = kTau * k / kSpikes + spin_, e = spike_[size_t(k)];
-            float d = R0 * (1.02f + 0.75f * e + 0.03f * std::sin(ft * 2.f + k));  // on the rim, pushed out
-            float r = R0 * (0.1f + 0.06f * e);
-            bs.push_back({cx + std::cos(th) * d, cy + std::sin(th) * d, r * r});
+            float dx, dy, dz;
+            rot(dir_[size_t(k) * 3], dir_[size_t(k) * 3 + 1], dir_[size_t(k) * 3 + 2], dx, dy, dz);
+            const float rim = 1.f - smoothstep(0.4f, 0.92f, std::fabs(dz));  // (smoothstep needs a < b)
+            if (rim < 0.03f) continue;
+            const float amp = (0.06f + 0.95f * spike_[size_t(k)] + tr * float(1 + k % 3) * 4.f) * rim;
+            spikes.push_back({std::atan2(dy, dx), amp});
         }
-        auto field = [&](float x, float y) {
-            float dx = x - cx, dy = y - cy, d2 = dx * dx + dy * dy + 1e-3f;
-            float f = R0 * R0 / d2;
+        for (const auto& s : sats_) {
+            const float x = std::cos(s.ang) * s.orbit, rr = std::sin(s.ang) * s.orbit;
+            add(x, rr * std::sin(s.tilt) * 0.6f, rr * std::cos(s.tilt), s.r);
+        }
+        for (const auto& d : drops_) add(d.x, d.y, d.z, d.r);
+        const float bodyX = cx + eyeShift(0.f) + tr * R0, bodyY = cy;
+        // outline profile: extra radius (in body radii) per direction, once per frame – pointed peaks at the spikes
+        constexpr int kProf = 2048;
+        std::vector<float>& prof = prof_;  // filled here, only read by the worker threads below
+        prof.assign(kProf + 1, 0.f);
+        float maxAmp = 0;
+        for (const auto& sp : spikes) {
+            const float sharp = 10.f + 8.f / (0.2f + sp.amp), reach = 7.f / sharp;  // beyond: < 0.1 %
+            maxAmp = std::max(maxAmp, sp.amp);
+            const int i0 = int(std::floor((sp.th - reach) / kTau * kProf)), i1 = int(std::ceil((sp.th + reach) / kTau * kProf));
+            for (int i = i0; i <= i1; ++i) {
+                const float dth = std::fabs(float(i) / kProf * kTau - sp.th);
+                prof[size_t(((i % kProf) + kProf) % kProf)] += sp.amp * std::exp(-dth * sharp);
+            }
+        }
+        prof[kProf] = prof[0];
+        const float reachR = R0 * (1.f + maxAmp) * 1.2f;  // nothing of the body beyond this distance
+        auto fastAtan2 = [](float y, float x) {  // ≈ 0.001 rad error, enough for a profile lookup
+            const float ax = std::fabs(x), ay = std::fabs(y), mn = std::min(ax, ay), mx = std::max(ax, ay) + 1e-9f, q = mn / mx, q2 = q * q;
+            float r = ((-0.0464964749f * q2 + 0.15931422f) * q2 - 0.327622764f) * q2 * q + q;
+            if (ay > ax) r = 1.57079637f - r;
+            if (x < 0) r = 3.14159274f - r;
+            return y < 0 ? -r : r;
+        };
+        auto fieldOf = [&](const std::vector<B>& bs, bool body, float x, float y) {
+            float f = 0;
+            if (body) {  // radius depends on the direction (profile); the spikes grow out of the rim only
+                const float dx = x - bodyX, dy = y - bodyY, d2 = dx * dx + dy * dy;
+                float rr = 1.f;
+                if (d2 < reachR * reachR) {
+                    const float wgt = smoothstep(0.55f * 0.55f, 0.95f * 0.95f, d2 / (R0 * R0));
+                    if (wgt > 0.f) {
+                        float u = (fastAtan2(dy, dx) / kTau + 1.f) * kProf;
+                        u -= std::floor(u / kProf) * kProf;
+                        const int i = std::min(kProf - 1, int(u));
+                        const float fr = u - i;
+                        rr += wgt * (prof[size_t(i)] * (1 - fr) + prof[size_t(i) + 1] * fr);
+                    }
+                }
+                rr *= R0;
+                f = rr * rr / (d2 + 1e-3f);
+            }
             for (const auto& b : bs) {
-                float ex = x - b.x, ey = y - b.y;
+                const float ex = x - b.x, ey = y - b.y;
                 f += b.r2 / (ex * ex + ey * ey + 1e-3f);
             }
             return f;
         };
         const Rgb tint = pal(0.5f), c1 = pal(0.1f), c2 = pal(0.4f), c3 = pal(0.75f);
         const float glow = 0.6f + 0.6f * a.level + 0.8f * flash_;
-        // environment seen in the chrome: soft boxes above, coloured horizon, dark floor
-        auto env = [&](float rx, float ry, float rz) {
-            Rgb e = ry < 0 ? mix(Rgb{20, 22, 30}, Rgb{6, 6, 10}, std::min(1.f, -ry * 1.5f))
-                           : mix(Rgb{14, 12, 18}, Rgb{2, 2, 4}, std::min(1.f, ry * 2.f));
-            e = e + tint * (0.18f * glow * smoothstep(0.3f, 1.f, rz));  // the lit room behind the viewer
-            float hz = std::exp(-ry * ry * 40.f);  // horizon band in three palette colours
-            float side = std::atan2(rx, rz + 1e-3f) / kTau + 0.5f;
-            e = e + (side < 0.33f ? c1 : side < 0.66f ? c2 : c3) * (hz * 0.55f * glow);
-            float box = smoothstep(0.55f, 0.75f, -ry) * smoothstep(0.35f, 0.15f, std::fabs(rx));
-            e = e + Rgb{235, 238, 255} * (box * (1.1f + 0.6f * flash_));
+        auto env = [&](float rx, float ry, float rz) {  // the studio reflected in the chrome
+            Rgb e = ry < 0 ? mix(Rgb{22, 24, 32}, Rgb{6, 6, 10}, std::min(1.f, -ry * 1.5f)) : mix(Rgb{14, 12, 18}, Rgb{2, 2, 4}, std::min(1.f, ry * 2.f));
+            e = e + tint * (0.18f * glow * smoothstep(0.3f, 1.f, rz));
+            const float az = std::atan2(rx, rz + 1e-3f) + envRot_;
+            const float side = az / kTau - std::floor(az / kTau);
+            const float hz = std::exp(-ry * ry * 40.f);  // horizon in the palette, its segments pulse with the bands
+            const int seg = int(side * 6.f);
+            e = e + (seg % 3 == 0 ? c1 : seg % 3 == 1 ? c2 : c3) * (hz * (0.35f + 0.5f * band_lin(a, float(seg) / 6.f)) * glow);
+            for (int k = 0; k < 3; ++k) {  // three soft-box panels above, turning slowly
+                const float pa = envRot_ * 1.3f + k * kTau / 3, px = std::sin(pa), pz = std::cos(pa);
+                const float dd = (rx - px * 0.6f) * (rx - px * 0.6f) + (rz - pz * 0.6f) * (rz - pz * 0.6f) * 0.5f;
+                const float box = smoothstep(0.5f, 0.75f, -ry) * std::exp(-dd * 9.f);
+                e = e + Rgb{235, 238, 255} * (box * (0.9f + 0.7f * flash_));
+            }
             return e;
         };
-        const float sh = v.shift(-0.2f) * 0.5f;
+        auto shade = [&](const std::vector<B>& bs, bool body, float px, float py, float f, Rgb under) {
+            auto hgt = [&](float qx, float qy) { return std::sqrt(std::max(0.f, 1.f - 1.f / fieldOf(bs, body, qx, qy))) * R0; };
+            float gx = (hgt(px + 1.f, py) - hgt(px - 1.f, py)) * 0.5f, gy = (hgt(px, py + 1.f) - hgt(px, py - 1.f)) * 0.5f;
+            if (body && rippleAmp_ > 0.01f) {  // beat ripple running outwards over the surface
+                const float dx = px - bodyX, dy = py - bodyY, dist = std::sqrt(dx * dx + dy * dy) / R0;
+                const float w = std::cos(dist * 9.f - ripple_ * 14.f) * rippleAmp_ * 0.35f * std::exp(-std::fabs(dist - ripple_ * 1.6f) * 3.f);
+                gx += w * dx / (dist * R0 + 1e-3f); gy += w * dy / (dist * R0 + 1e-3f);
+            }
+            float nx = -gx, ny = -gy, nz = 1.f, l = std::sqrt(nx * nx + ny * ny + nz * nz);
+            nx /= l; ny /= l; nz /= l;
+            const float rx = 2 * nz * nx, ry = 2 * nz * ny, rz = 2 * nz * nz - 1;
+            Rgb col = env(rx, ry, rz) * 0.92f + tint * 0.05f + Rgb{200, 210, 255} * (std::pow(1.f - nz, 3.f) * 0.28f);
+            return mix(under, col, smoothstep(0.9f, 1.15f, f));
+        };
+        const float dust1 = v.shift(1.f) * 0.5f, dust2 = v.shift(0.5f) * 0.5f;
+        const float pz = v.shift(-0.5f) * 0.5f - v.shift(0.f) * 0.5f;  // parallax of the surface's front
         parallel_rows(H, [&](int y0, int y1) {
             for (int y = y0; y < y1; ++y) {
                 Pixel* out = &small_.px[size_t(y) * W];
                 const float vy = float(y) / H;
                 for (int x = 0; x < W; ++x) {
-                    const float px = x - sh;
-                    Rgb bg = mix(Rgb{10, 10, 16}, Rgb{3, 3, 6}, vy) + tint * (0.03f * glow);
-                    // soft shadow / reflection pool under the blob
-                    float fl = (y - (cy + R0 * 1.25f)) / (H * 0.06f), fx = (px - cx) / (R0 * 1.6f);
-                    if (fl > -1.f) bg = bg + tint * (0.08f * glow * std::exp(-fl * fl - fx * fx));
-                    float f = field(px, float(y));
-                    if (f < 0.9f) { out[x] = pack(bg); continue; }
-                    // surface height: sqrt(1 - 1/f) is exactly a sphere for a single ball, merges smoothly
-                    auto hgt = [&](float qx, float qy) { return std::sqrt(std::max(0.f, 1.f - 1.f / field(qx, qy))) * R0; };
-                    float gx = (hgt(px + 1.f, float(y)) - hgt(px - 1.f, float(y))) * 0.5f;
-                    float gy = (hgt(px, float(y) + 1.f) - hgt(px, float(y) - 1.f)) * 0.5f;
-                    float nx = -gx, ny = -gy, nz = 1.f, l = std::sqrt(nx * nx + ny * ny + nz * nz);
-                    nx /= l; ny /= l; nz /= l;
-                    // reflect the view ray (0,0,1) at the normal
-                    float rx = 2 * nz * nx, ry = 2 * nz * ny, rz = 2 * nz * nz - 1;
-                    Rgb col = env(rx, ry, rz) * 0.9f + tint * 0.06f;
-                    float fres = std::pow(1.f - nz, 3.f);
-                    col = col + Rgb{200, 210, 255} * (fres * 0.25f);
-                    float alpha = smoothstep(0.9f, 1.15f, f);  // antialiased edge
-                    out[x] = pack(mix(bg, col, alpha));
+                    const float fx = float(x), fy = float(y);
+                    Rgb bg = mix(Rgb{10, 10, 18}, Rgb{3, 3, 6}, vy) + tint * (0.03f * glow);
+                    // dust in the studio, two depths
+                    bg = bg + tint * (0.5f * star_field(fx - dust1, fy, 26.f, 0.05f)) + Rgb{180, 190, 230} * (0.35f * star_field(fx - dust2 + 400, fy, 40.f, 0.03f));
+                    const float fl = (fy - (cy + R0 * 1.3f)) / (H * 0.06f), gxp = (fx - cx) / (R0 * 1.7f);
+                    if (fl > -1.f) bg = bg + tint * (0.1f * glow * std::exp(-fl * fl - gxp * gxp));  // glow pool below
+                    if (!back.empty()) {
+                        const float fb = fieldOf(back, false, fx, fy);
+                        if (fb >= 0.9f) bg = shade(back, false, fx, fy, fb, bg) * 0.75f + bg * 0.25f;  // further away: a bit dimmer
+                    }
+                    Rgb col = bg;
+                    const float f0 = fieldOf(body, true, fx, fy);
+                    if (f0 >= 0.9f) {
+                        // parallax from the surface height: its front comes out of the screen in 3D
+                        const float h = std::sqrt(std::max(0.f, 1.f - 1.f / f0));
+                        const float sx = fx + pz * h;
+                        const float f = fieldOf(body, true, sx, fy);
+                        if (f >= 0.9f) col = shade(body, true, sx, fy, f, bg);
+                    }
+                    if (!front.empty()) {  // drops in front of the body: their own layer on top
+                        const float ff = fieldOf(front, false, fx, fy);
+                        if (ff >= 0.9f) col = shade(front, false, fx, fy, ff, col);
+                    }
+                    out[x] = pack(col);
                 }
             }
         });
@@ -365,8 +477,12 @@ public:
             order.push_back({toCam(ctr).z, i});
         }
         std::sort(order.begin(), order.end(), [](const Draw& p, const Draw& q) { return p.depth > q.depth; });
+        // corner j: bit 0 = +x, bit 1 = +y, bit 2 = +z. Face fi uses normals[fi]: front (−z, towards the camera),
+        // back, bottom, top, left, right – face and normal must match, or the wrong sides get culled when the
+        // camera looks from the side or from above.
         static const int faces[6][4] = {{0, 1, 3, 2}, {4, 6, 7, 5}, {0, 4, 5, 1}, {2, 3, 7, 6}, {0, 2, 6, 4}, {1, 5, 7, 3}};
-        static const V3 normals[6] = {{-1, 0, 0}, {1, 0, 0}, {0, -1, 0}, {0, 1, 0}, {0, 0, -1}, {0, 0, 1}};
+        static const V3 normals[6] = {{0, 0, -1}, {0, 0, 1}, {0, -1, 0}, {0, 1, 0}, {-1, 0, 0}, {1, 0, 0}};
+        constexpr int kFront = 0;
         const V3 L = V3{-0.4f, -0.6f, -0.7f}.norm();
         for (const auto& dr : order) {
             const Cube& q = cubes_[size_t(dr.idx)];
@@ -394,11 +510,11 @@ public:
                 V3 fc = toCam(ctr + nrm * 0.5f);
                 if (nc.dot(fc) >= 0) continue;  // facing away
                 float lit = std::max(0.f, -nrm.dot(L));
-                Rgb col = base * (0.12f + 0.55f * lit) + base * (fi == 4 ? energy * 0.9f + glow_ * 0.3f : 0.f);
+                Rgb col = base * (0.12f + 0.55f * lit) + base * (fi == kFront ? energy * 0.9f + glow_ * 0.3f : 0.f);
                 float poly[8];
                 for (int j = 0; j < 4; ++j) { poly[j * 2] = px[faces[fi][j]]; poly[j * 2 + 1] = py[faces[fi][j]]; }
                 c.fill_poly(poly, 4, col, 1.f);
-                if (fi == 4 && energy > 0.15f)
+                if (fi == kFront && energy > 0.15f)
                     for (int j = 0; j < 4; ++j) {
                         int a0 = faces[fi][j], a1 = faces[fi][(j + 1) % 4];
                         c.line(px[a0], py[a0], px[a1], py[a1], 1.f, base * (0.35f * energy));

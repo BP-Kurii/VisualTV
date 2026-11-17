@@ -232,17 +232,39 @@ std::string filter_path(const std::string& path) {
     return esc + "'";
 }
 
-std::string drawtext_font_option() {
-    static const std::string opt = [] {
-        std::string fonts = "C:/Windows/Fonts";
-        if (const char* w = std::getenv("WINDIR"); w && *w) fonts = std::string(w) + "/Fonts";
-        for (const char* f : {"segoeuib.ttf", "arialbd.ttf", "tahomabd.ttf", "verdanab.ttf"}) {
+std::string drawtext_font_option(const std::string& text) {
+    std::string fonts = "C:/Windows/Fonts";
+    if (const char* w = std::getenv("WINDIR"); w && *w) fonts = std::string(w) + "/Fonts";
+    auto first = [&](std::initializer_list<const char*> names) -> std::string {
+        for (const char* f : names) {
             const std::string p = fonts + "/" + f;
             if (GetFileAttributesW(widen(p).c_str()) != INVALID_FILE_ATTRIBUTES) return "fontfile=" + filter_path(p);
         }
-        return std::string("font=Arial");
+        return {};
+    };
+    static const std::string def = [&] {
+        std::string o = first({"segoeuib.ttf", "arialbd.ttf", "tahomabd.ttf", "verdanab.ttf"});
+        return o.empty() ? std::string("font=Arial") : o;
     }();
-    return opt;
+    // which script needs its own font (Segoe UI covers Latin, Greek, Cyrillic, Arabic, Hebrew)
+    bool indic = false, kana = false, hangul = false, han = false, thai = false, ethiopic = false;
+    for (uint32_t cp : utf8_codepoints(text)) {
+        if (cp >= 0x0900 && cp <= 0x0DFF) indic = true;
+        else if (cp >= 0x3040 && cp <= 0x30FF) kana = true;
+        else if ((cp >= 0xAC00 && cp <= 0xD7AF) || (cp >= 0x1100 && cp <= 0x11FF)) hangul = true;
+        else if (cp >= 0x4E00 && cp <= 0x9FFF) han = true;
+        else if (cp >= 0x0E00 && cp <= 0x0EFF) thai = true;
+        else if (cp >= 0x1200 && cp <= 0x139F) ethiopic = true;
+    }
+    std::string o;
+    if (indic) o = first({"NirmalaB.ttf", "Nirmala.ttf", "Nirmala.ttc"});
+    else if (kana) o = first({"YuGothB.ttc", "meiryob.ttc", "meiryo.ttc", "msgothic.ttc"});
+    else if (hangul) o = first({"malgunbd.ttf", "malgun.ttf"});
+    else if (han) o = first({"msyhbd.ttc", "msyh.ttc", "YuGothB.ttc", "msjhbd.ttc"});
+    else if (thai) o = first({"leelawdb.ttf", "LeelUIsl.ttf", "tahomabd.ttf"});
+    else if (ethiopic) o = first({"ebrimabd.ttf", "ebrima.ttf"});
+    const bool special = indic || kana || hangul || han || thai || ethiopic;
+    return o.empty() ? (special ? std::string() : def) : o;  // "": no installed font for that script
 }
 
 void terminate_process(pid_t pid) {

@@ -16,8 +16,12 @@ struct GrayImage {
     float sample(float x, float y) const;  // bilinear, 0..1
 };
 
-// `text` as a tightly cropped coverage mask, `px` = font size in pixels. Empty on failure.
-GrayImage render_text(const std::string& text, int px);
+// `text` as a tightly cropped coverage mask, `px` = font size in pixels. Empty on failure – and when no installed font
+// has the text's characters (nothing is shown instead of boxes). `font`: a drawtext font option chosen beforehand
+// (e.g. one font for all lyrics of a song); empty = chosen for this text.
+GrayImage render_text(const std::string& text, int px, const std::string& font = "");
+// The text has characters beyond Latin/Greek/Cyrillic basics that may need a font of their own (Indic, CJK …).
+bool needs_own_font(const std::string& text);
 
 // Horizontal pieces of a text mask separated by empty columns (≈ letters), as [x0, x1).
 std::vector<std::pair<int, int>> split_glyphs(const GrayImage& img);

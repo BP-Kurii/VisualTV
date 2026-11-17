@@ -3,6 +3,7 @@
 #include "firetvwizard.hpp"
 
 #include "firetvclient.hpp"
+#include "i18n_qt.hpp"
 #include "widgets.hpp"
 
 #include <QApplication>
@@ -22,10 +23,10 @@ namespace {
 
 // ---- drawn screens (simplified pictures of the TV menus, not real screenshots) ----
 struct Mock {
-    QString crumb;              // "Einstellungen › Mein Fire TV"
+    QString crumb;              // "Settings › My Fire TV"
     QStringList items;          // menu entries
     int focus = 0;              // highlighted entry
-    QMap<int, QString> values;  // entry → value on the right ("AN")
+    QMap<int, QString> values;  // entry → value on the right ("ON")
     QString toast;              // message at the bottom
     QString dialogTitle, dialogText, dialogCheck;  // optional dialog in the middle
 };
@@ -65,7 +66,7 @@ QPixmap drawMock(const Mock& m) {
         p.drawText(r.adjusted(14, 0, -14, 0), Qt::AlignLeft | Qt::AlignVCenter, m.items[i]);
         if (m.values.contains(i)) {
             const QString v = m.values.value(i);
-            p.setPen(i == m.focus ? QColor("#0d1117") : (v == "AN" ? QColor("#4ade80") : QColor("#8b95a5")));
+            p.setPen(i == m.focus ? QColor("#0d1117") : (v == T("firetv.mock.on") ? QColor("#4ade80") : QColor("#8b95a5")));
             p.drawText(r.adjusted(14, 0, -14, 0), Qt::AlignRight | Qt::AlignVCenter, v);
         }
         y += 40;
@@ -108,7 +109,7 @@ QPixmap drawMock(const Mock& m) {
         // buttons
         const QRect cancel(d.right() - 250, d.bottom() - 52, 110, 34), ok(d.right() - 130, d.bottom() - 52, 106, 34);
         p.setPen(QColor("#c4cad4"));
-        p.drawText(cancel, Qt::AlignCenter, QStringLiteral("Abbrechen"));
+        p.drawText(cancel, Qt::AlignCenter, T("firetv.mock.cancel"));
         p.setPen(Qt::NoPen);
         p.setBrush(QColor("#e8eaed"));
         p.drawRoundedRect(ok, 6, 6);
@@ -119,7 +120,7 @@ QPixmap drawMock(const Mock& m) {
     f.setPixelSize(10);
     p.setFont(f);
     p.setPen(QColor(255, 255, 255, 90));
-    p.drawText(QRect(0, 0, W - 12, H - 6), Qt::AlignRight | Qt::AlignBottom, QStringLiteral("Abbildung (vereinfacht)"));
+    p.drawText(QRect(0, 0, W - 12, H - 6), Qt::AlignRight | Qt::AlignBottom, T("firetv.mock.illustration"));
     return px;
 }
 
@@ -161,7 +162,7 @@ QWidget* page(QWidget* parent, const std::function<void(QWidget*, QVBoxLayout*)>
 }  // namespace
 
 FireTvWizard::FireTvWizard(FireTvClient* client, QWidget* parent) : QDialog(parent), ftv_(client) {
-    setWindowTitle(QStringLiteral("Fire TV einrichten – LG Cast"));
+    setWindowTitle(T("firetv.wiz.title"));
     resize(760, 720);
     auto* outer = new QVBoxLayout(this);
     outer->setContentsMargins(0, 0, 0, 0);
@@ -182,74 +183,54 @@ FireTvWizard::FireTvWizard(FireTvClient* client, QWidget* parent) : QDialog(pare
 
     // 1 – welcome
     pages_->addWidget(page(pages_, [](QWidget* w, QVBoxLayout* v) {
-        v->addWidget(title(QStringLiteral("FIRE TV MIT LG CAST STEUERN"), w));
-        v->addWidget(text(QStringLiteral(
-            "LG Cast kann deinen Fire TV Stick fernsteuern – am PC und am Handy: Steuerkreuz, Apps starten, "
-            "<b>Text ins Suchfeld tippen</b>, Live-Vorschau. Außerdem erkennt es, an welchem Fernseher der Stick steckt.<br><br>"
-            "Dafür braucht es am Stick einmalig eine Einstellung: <b>ADB-Debugging</b>. Sie bleibt dauerhaft an, auch nach "
-            "einem Neustart. Fremde Geräte müssen am Fernseher ausdrücklich zugelassen werden – das ist der Schutz.<br><br>"
-            "<b>Du brauchst:</b> die Fire-TV-Fernbedienung, Stick und PC im selben Heimnetz, etwa 3 Minuten."), w));
+        v->addWidget(title(T("firetv.wiz.welcome_title"), w));
+        v->addWidget(text(T("firetv.wiz.welcome_text"), w));
     }));
     // 2 – developer options
     pages_->addWidget(page(pages_, [](QWidget* w, QVBoxLayout* v) {
-        v->addWidget(title(QStringLiteral("1 · ENTWICKLEROPTIONEN FREISCHALTEN"), w));
-        v->addWidget(text(QStringLiteral(
-            "Neuere Fire TV Sticks verstecken die Entwickleroptionen. So holst du sie hervor:<ol>"
-            "<li>Am Startbildschirm ganz rechts das <b>Zahnrad</b> (Einstellungen) öffnen.</li>"
-            "<li><b>Mein Fire TV</b> wählen, dann <b>Info</b>.</li>"
-            "<li>Auf dem obersten Eintrag (dem Namen deines Sticks, z. B. „Fire TV Stick 4K“) <b>7-mal schnell OK</b> drücken.</li>"
-            "<li>Unten erscheint „Du bist jetzt Entwickler“.</li></ol>"
-            "Gibt es unter <i>Mein Fire TV</i> schon <b>Entwickleroptionen</b>, kannst du diesen Schritt überspringen."), w));
+        v->addWidget(title(T("firetv.wiz.dev_title"), w));
+        v->addWidget(text(T("firetv.wiz.dev_text"), w));
         Mock m;
-        m.crumb = QStringLiteral("Einstellungen › Mein Fire TV › Info");
-        m.items = {QStringLiteral("Fire TV Stick 4K"), QStringLiteral("Speicher"), QStringLiteral("Netzwerk"),
-                   QStringLiteral("Nach Updates suchen"), QStringLiteral("Rechtliche Hinweise")};
+        m.crumb = T("firetv.mock.crumb_about");
+        m.items = {QStringLiteral("Fire TV Stick 4K"), T("firetv.mock.storage"), T("firetv.mock.network"),
+                   T("firetv.mock.updates"), T("firetv.mock.legal")};
         m.focus = 0;
-        m.toast = QStringLiteral("Keine weiteren Schritte erforderlich. Du bist jetzt Entwickler.");
+        m.toast = T("firetv.mock.toast_developer");
         v->addWidget(picture(m, w));
     }));
     // 3 – ADB debugging
     pages_->addWidget(page(pages_, [](QWidget* w, QVBoxLayout* v) {
-        v->addWidget(title(QStringLiteral("2 · ADB-DEBUGGING EINSCHALTEN"), w));
-        v->addWidget(text(QStringLiteral(
-            "<ol><li>Einmal <b>Zurück</b> drücken, du bist wieder in <b>Mein Fire TV</b>.</li>"
-            "<li><b>Entwickleroptionen</b> öffnen.</li>"
-            "<li><b>ADB-Debugging</b> auf <b>AN</b> stellen und die Rückfrage bestätigen.</li></ol>"
-            "„Apps unbekannter Herkunft“ brauchst du <b>nicht</b> – das bleibt aus."), w));
+        v->addWidget(title(T("firetv.wiz.adb_title"), w));
+        v->addWidget(text(T("firetv.wiz.adb_text"), w));
         Mock m;
-        m.crumb = QStringLiteral("Einstellungen › Mein Fire TV › Entwickleroptionen");
-        m.items = {QStringLiteral("ADB-Debugging"), QStringLiteral("Apps unbekannter Herkunft")};
+        m.crumb = T("firetv.mock.crumb_dev");
+        m.items = {T("firetv.mock.adb"), T("firetv.mock.unknown_apps")};
         m.focus = 0;
-        m.values = {{0, QStringLiteral("AN")}, {1, QStringLiteral("AUS")}};
+        m.values = {{0, T("firetv.mock.on")}, {1, T("firetv.mock.off")}};
         v->addWidget(picture(m, w));
     }));
     // 4 – connect & allow (live)
     connectPage_ = pages_->addWidget(page(pages_, [this](QWidget* w, QVBoxLayout* v) {
-        v->addWidget(title(QStringLiteral("3 · DIESEN PC ZULASSEN"), w));
-        connState_ = text(QStringLiteral("Suche den Stick …"), w);
+        v->addWidget(title(T("firetv.wiz.allow_title"), w));
+        connState_ = text(T("firetv.wiz.searching"), w);
         connState_->setStyleSheet(QStringLiteral("padding:10px 12px; border-radius:10px; background:rgba(255,255,255,0.06)"));
         v->addWidget(connState_);
-        v->addWidget(text(QStringLiteral(
-            "LG Cast verbindet sich jetzt mit dem Stick. Beim ersten Mal fragt der Fernseher:<ol>"
-            "<li>Haken bei <b>„Von diesem Computer immer zulassen“</b> setzen (sonst fragt er jedes Mal).</li>"
-            "<li><b>OK</b> wählen.</li></ol>"
-            "Die Meldung bleibt nur ca. 30 Sekunden stehen – kam sie nicht oder war sie schon weg, einfach "
-            "<b>Erneut prüfen</b>."), w));
+        v->addWidget(text(T("firetv.wiz.allow_text"), w));
         Mock m;
-        m.crumb = QStringLiteral("Startbildschirm");
+        m.crumb = T("firetv.mock.crumb_home");
         m.items = {QStringLiteral(" "), QStringLiteral(" "), QStringLiteral(" ")};
         m.focus = -1;
-        m.dialogTitle = QStringLiteral("USB-Debugging zulassen?");
-        m.dialogText = QStringLiteral("Fingerabdruck des RSA-Schlüssels für den Computer:\n3A:9F:…:C2  (bei dir eine andere Zeichenfolge)");
-        m.dialogCheck = QStringLiteral("Von diesem Computer immer zulassen");
+        m.dialogTitle = T("firetv.mock.allow_title");
+        m.dialogText = T("firetv.mock.allow_text");
+        m.dialogCheck = T("firetv.mock.allow_check");
         v->addWidget(picture(m, w));
-        auto* again = new QPushButton(QStringLiteral("Erneut prüfen"), w);
+        auto* again = new QPushButton(T("firetv.wiz.check_again"), w);
         connect(again, &QPushButton::clicked, this, [this] {
             lastState_.clear();
-            connState_->setText(QStringLiteral("Prüfe …"));
+            connState_->setText(T("firetv.wiz.checking"));
             ftv_->connectDevice();
         });
-        auto* copy = new QPushButton(QStringLiteral("Befehl „sudo apt install adb“ kopieren"), w);
+        auto* copy = new QPushButton(T("firetv.wiz.copy_adb"), w);
         copy->setObjectName(QStringLiteral("adbCopy"));
         copy->setVisible(false);
         connect(copy, &QPushButton::clicked, this, [] { QApplication::clipboard()->setText(QStringLiteral("sudo apt install adb")); });
@@ -261,40 +242,30 @@ FireTvWizard::FireTvWizard(FireTvClient* client, QWidget* parent) : QDialog(pare
     }));
     // 5 – SIMPLINK / CEC (optional, live)
     cecPage_ = pages_->addWidget(page(pages_, [this](QWidget* w, QVBoxLayout* v) {
-        v->addWidget(title(QStringLiteral("4 · SIMPLINK / HDMI-CEC (FREIWILLIG)"), w));
-        cecState_ = text(QStringLiteral("Prüfe …"), w);
+        v->addWidget(title(T("firetv.wiz.cec_title"), w));
+        cecState_ = text(T("firetv.wiz.checking"), w);
         cecState_->setStyleSheet(QStringLiteral("padding:10px 12px; border-radius:10px; background:rgba(255,255,255,0.06)"));
         v->addWidget(cecState_);
-        v->addWidget(text(QStringLiteral(
-            "Über HDMI-CEC sprechen Stick und Fernseher miteinander. Dann weiß LG Cast <b>welche Marke</b> der Fernseher "
-            "hat und an <b>welchem HDMI-Eingang</b> der Stick steckt – das hilft bei der Zuordnung, auch bei Fernsehern ohne Netzwerk.<br><br>"
-            "<b>Am Fernseher</b> (Name je nach Marke): LG <b>SIMPLINK</b> · Samsung <b>Anynet+</b> · Sony <b>Bravia Sync</b> · "
-            "Philips <b>EasyLink</b> · Panasonic <b>VIERA Link</b>. Bei LG: Einstellungen › <b>Optionen</b> › SIMPLINK: <b>Ein</b>.<br>"
-            "<b>Am Stick:</b> Einstellungen › Display &amp; Sounds › <b>HDMI-CEC-Gerätesteuerung</b>: AN (ist meist schon an)."), w));
+        v->addWidget(text(T("firetv.wiz.cec_text"), w));
         Mock m;
-        m.crumb = QStringLiteral("Einstellungen › Display & Sounds");
-        m.items = {QStringLiteral("Display"), QStringLiteral("Audio"), QStringLiteral("HDMI-CEC-Gerätesteuerung"),
-                   QStringLiteral("Bildschirmschoner")};
+        m.crumb = T("firetv.mock.crumb_display");
+        m.items = {T("firetv.mock.display"), T("firetv.mock.audio"), T("firetv.mock.cec"),
+                   T("firetv.mock.screensaver")};
         m.focus = 2;
-        m.values = {{2, QStringLiteral("AN")}};
+        m.values = {{2, T("firetv.mock.on")}};
         v->addWidget(picture(m, w));
     }));
     // 6 – done
     pages_->addWidget(page(pages_, [](QWidget* w, QVBoxLayout* v) {
-        v->addWidget(title(QStringLiteral("FERTIG"), w));
-        v->addWidget(text(QStringLiteral(
-            "Der Stick ist eingerichtet. LG Cast prüft jetzt im Hintergrund, an welchem Fernseher er steckt "
-            "(zu sehen unter <i>Optionen › Geräte</i>).<br><br>"
-            "<b>Fernbedienung:</b> Knopf <i>📺 Fire TV …</i> im Hauptfenster, im Tray-Menü oder der Reiter <i>Fire TV</i> "
-            "am Handy. Im Fenster geht auch die Tastatur: Pfeile, Enter = OK, Esc = Zurück, Leertaste = Play/Pause.<br><br>"
-            "Weitere Sticks? Einfach diese Schritte am anderen Stick wiederholen – <i>Optionen › Geräte › Neu suchen</i> findet alle."), w));
+        v->addWidget(title(T("firetv.wiz.done_title"), w));
+        v->addWidget(text(T("firetv.wiz.done_text"), w));
     }));
 
     auto* nav = new QHBoxLayout;
-    back_ = new QPushButton(QStringLiteral("Zurück"), bg);
-    next_ = new QPushButton(QStringLiteral("Weiter"), bg);
+    back_ = new QPushButton(T("firetv.wiz.back"), bg);
+    next_ = new QPushButton(T("firetv.wiz.next"), bg);
     next_->setObjectName(QStringLiteral("primary"));
-    auto* close = new QPushButton(QStringLiteral("Schließen"), bg);
+    auto* close = new QPushButton(T("firetv.wiz.close"), bg);
     nav->addWidget(close);
     nav->addStretch();
     nav->addWidget(back_);
@@ -316,22 +287,18 @@ FireTvWizard::FireTvWizard(FireTvClient* client, QWidget* parent) : QDialog(pare
         lastState_ = st;
         if (auto* b = findChild<QPushButton*>(QStringLiteral("adbCopy"))) b->setVisible(st == QLatin1String("noadb"));
         if (st == QLatin1String("device")) {
-            connState_->setText(QStringLiteral("✅ <b>Verbunden mit %1</b> (%2) – weiter geht's.").arg(name.toHtmlEscaped(), ftv_->ip()));
+            connState_->setText(T("firetv.wiz.connected").arg(name.toHtmlEscaped(), ftv_->ip()));
             QTimer::singleShot(1500, this, [this] {
                 if (pages_->currentIndex() == connectPage_) go(cecPage_);
             });
         } else if (st == QLatin1String("unauthorized")) {
-            connState_->setText(QStringLiteral("👉 <b>%1</b> gefunden – bitte jetzt am Fernseher die Frage <b>„USB-Debugging zulassen?“</b> "
-                                               "bestätigen (Haken + OK).").arg(name.toHtmlEscaped()));
+            connState_->setText(T("firetv.wiz.unauthorized").arg(name.toHtmlEscaped()));
         } else if (st == QLatin1String("nodebug")) {
-            connState_->setText(QStringLiteral("⚠️ <b>%1</b> ist im Netz, lässt aber keine Steuerung zu – <b>ADB-Debugging</b> ist noch aus "
-                                               "(Schritt 2). LG Cast prüft weiter.").arg(name.toHtmlEscaped()));
+            connState_->setText(T("firetv.wiz.nodebug").arg(name.toHtmlEscaped()));
         } else if (st == QLatin1String("noadb")) {
-            connState_->setText(QStringLiteral("⚠️ Am PC fehlt das Werkzeug <b>adb</b>. Im Terminal installieren: "
-                                               "<code>sudo apt install adb</code> – danach <b>Erneut prüfen</b>."));
+            connState_->setText(T("firetv.wiz.noadb"));
         } else {
-            connState_->setText(QStringLiteral("🔎 Kein Fire TV im Netz gefunden – ist der Stick an und im selben WLAN wie der PC? "
-                                               "LG Cast sucht weiter."));
+            connState_->setText(T("firetv.wiz.notfound"));
         }
     });
     poll_.setInterval(4000);
@@ -347,10 +314,10 @@ void FireTvWizard::showEvent(QShowEvent* e) {
 void FireTvWizard::go(int i) {
     i = qBound(0, i, pages_->count() - 1);
     pages_->setCurrentIndex(i);
-    stepLabel_->setText(QStringLiteral("Schritt %1 von %2").arg(i + 1).arg(pages_->count()));
+    stepLabel_->setText(T("firetv.wiz.step").arg(i + 1).arg(pages_->count()));
     back_->setEnabled(i > 0);
-    next_->setText(i == pages_->count() - 1 ? QStringLiteral("Fertig") : i == cecPage_ ? QStringLiteral("Weiter (oder überspringen)")
-                                                                                       : QStringLiteral("Weiter"));
+    next_->setText(i == pages_->count() - 1 ? T("firetv.wiz.finish") : i == cecPage_ ? T("firetv.wiz.next_skip")
+                                                                                       : T("firetv.wiz.next"));
     lastState_.clear();
     if (i == connectPage_ || i == cecPage_) {
         check();
@@ -367,16 +334,15 @@ void FireTvWizard::check() {
     }
     if (pages_->currentIndex() == cecPage_) {
         if (ftv_->ip().isEmpty()) {
-            cecState_->setText(QStringLiteral("Erst den Stick verbinden (Schritt 3)."));
+            cecState_->setText(T("firetv.wiz.connect_first"));
             return;
         }
         connect(ftv_, &FireTvClient::linksChanged, this, [this] {
             const QString c = FireTvClient::cecText(ftv_->ip());
-            if (c.isEmpty()) cecState_->setText(QStringLiteral("Prüfe …"));
-            else if (c.startsWith(QLatin1String("CEC aus")))
-                cecState_->setText(QStringLiteral("○ Noch <b>aus</b> (%1). Ist es am Fernseher eingeschaltet, kann es bis zu einer Minute dauern, "
-                                                  "bis der Stick es merkt. Du kannst diesen Schritt auch überspringen.").arg(c));
-            else cecState_->setText(QStringLiteral("✅ <b>%1</b> – Stick und Fernseher sprechen miteinander.").arg(c));
+            if (c.isEmpty()) cecState_->setText(T("firetv.wiz.checking"));
+            else if (c.startsWith(T("firetv.cec.off")))
+                cecState_->setText(T("firetv.wiz.cec_off").arg(c));
+            else cecState_->setText(T("firetv.wiz.cec_on").arg(c));
         }, Qt::SingleShotConnection);
         ftv_->refreshCec();
     }

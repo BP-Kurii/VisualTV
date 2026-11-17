@@ -6,7 +6,8 @@ This product includes software developed by Patrick Baumgartner.
 Third-party software used at run time (not part of this product, see the
 "About" tab and README):
   - Qt 6 (LGPL v3), dynamically linked
-  - FFmpeg (LGPL/GPL) and Android platform-tools adb (Apache 2.0): separate
-    programs that are called, not linked; the Windows package ships them with
-    their licence texts in the "licenses" folder
+  - FFmpeg (LGPL/GPL): separate program that is called, not linked, and not
+    shipped – the app offers to set it up after the user accepted its licence
+  - Android platform-tools adb (Apache 2.0): separate program, shipped with the
+    Windows package together with its licence text in the "licenses" folder
   - PipeWire (MIT), libqrencode (LGPL 2.1, optional)

@@ -18,6 +18,8 @@ find_package(Threads REQUIRED)
 # --- core: DLNA discovery/control, media analysis, HTTP media server -------
 add_library(lgcast_core STATIC
   src/util.cpp
+  src/icy.cpp
+  src/songinfo.cpp
   src/net.cpp
   src/ssdp.cpp
   src/renderer.cpp
@@ -30,6 +32,7 @@ add_library(lgcast_core STATIC
   src/firetv.cpp
   src/pcsound.cpp
   src/plugins.cpp
+  src/i18n.cpp
 )
 if(WIN32)
   target_sources(lgcast_core PRIVATE src/process_win.cpp src/platform_win.cpp)
@@ -66,6 +69,10 @@ add_library(lgcast_viz STATIC
   src/viz/track_assets.cpp
   src/viz/slideshow.cpp
   src/viz/plugin_effects.cpp
+  src/viz/style.cpp
+  src/viz/effects_dance.cpp
+  src/viz/effects_line.cpp
+  src/viz/effects_beasts.cpp
 )
 target_include_directories(lgcast_viz PUBLIC src)
 target_link_libraries(lgcast_viz PUBLIC lgcast_core Threads::Threads)
@@ -73,6 +80,17 @@ target_compile_options(lgcast_viz PRIVATE -O3)
 
 add_executable(lgcast-viz src/viz/viz_main.cpp)
 target_link_libraries(lgcast-viz PRIVATE lgcast_viz lgcast_core)
+
+# --- translations: language/<code>.json → <build>/language (found next to the programs during development),
+# installed to share/lgcast/language (Linux) or language\ next to the .exe (Windows)
+add_custom_target(lgcast-language ALL
+  COMMAND ${CMAKE_COMMAND} -E copy_directory ${CMAKE_SOURCE_DIR}/language ${CMAKE_BINARY_DIR}/language
+  COMMENT "Sprachdateien kopieren")
+if(WIN32)
+  install(DIRECTORY language/ DESTINATION language FILES_MATCHING PATTERN "*.json" PATTERN "*.png")
+else()
+  install(DIRECTORY language/ DESTINATION share/lgcast/language FILES_MATCHING PATTERN "*.json" PATTERN "*.png")
+endif()
 
 # --- plugins shipped with the application (sdk/lgcast_plugin.h) -----------------
 # Built as loadable modules into <build>/plugins (found there next to the programs during development),
@@ -136,6 +154,7 @@ add_executable(lgcast-gui
   gui/radiodialog.cpp
   gui/optionsdialog.cpp
   gui/pluginui.cpp
+  gui/ffmpegsetup.cpp
   gui/settings.cpp
   gui/phoneremote.cpp
   gui/qrcode.cpp
@@ -152,6 +171,7 @@ if(WIN32)
   # Windows counterparts: media keys (mpris_win), phone sound placeholder (phoneaudio_win)
   target_sources(lgcast-gui PRIVATE gui/mpris_win.cpp gui/phoneaudio_win.cpp gui/mpris.hpp gui/phoneaudio.hpp)
   target_sources(lgcast-gui PRIVATE win/lgcast.rc)
+  target_link_libraries(lgcast-gui PRIVATE advapi32 user32)  # ffmpeg setup: user PATH in the registry
 else()
   # Linux desktop integration: MPRIS (media keys), Bluetooth phone audio (BlueZ + PipeWire)
   target_sources(lgcast-gui PRIVATE gui/mpris.cpp gui/phoneaudio.cpp)

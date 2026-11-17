@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 Patrick Baumgartner
 #include "controller.hpp"
+#include "i18n_qt.hpp"
 
 #include "plugins.hpp"
 #include "group_sync.hpp"
@@ -70,7 +71,7 @@ void Controller::setGroup(const QStringList& names) {
     if (!groupNames_.isEmpty() && found_.empty()) discover(true);
     refreshGroup();
     if (active_ && !extra_.empty() && cur_ >= 0)
-        emit message(QStringLiteral("Mehrere Fernseher: gilt ab dem nächsten Titel (oder ▶ erneut drücken)"), false);
+        emit message(T("controller.msg.group_next_track"), false);
 }
 
 void Controller::joinPcRenderer(const QString& ip, int port, const QString& name) {
@@ -83,7 +84,7 @@ void Controller::joinPcRenderer(const QString& ip, int port, const QString& name
         if (!d) std::this_thread::sleep_for(std::chrono::milliseconds(300));
     }
     if (!d) {
-        emit message(QStringLiteral("Der PC-Player (gmediarender) meldet sich nicht"), true);
+        emit message(T("controller.msg.pc_player_silent"), true);
         emit pcRendererFailed();
         return;
     }
@@ -94,10 +95,10 @@ void Controller::joinPcRenderer(const QString& ip, int port, const QString& name
     if (!groupNames_.contains(name)) groupNames_ << name;
     refreshGroup();
     if (active_ && cur_ >= 0 && plan_.kind != Kind::Image && !inSession()) {
-        emit message(QStringLiteral("%1 spielt mit – starte neu und synchronisiere …").arg(name), false);
+        emit message(T("controller.msg.joins_restart").arg(name), false);
         startCurrent(std::max(0.0, lastPos_));
     } else {
-        emit message(QStringLiteral("%1 spielt ab dem nächsten Titel mit").arg(name), false);
+        emit message(T("controller.msg.joins_next").arg(name), false);
     }
 }
 
@@ -199,10 +200,10 @@ void Controller::startSync() {
 
 void Controller::resync() {
     if (!active_ || joined_.empty() || plan_.kind == Kind::Image) {
-        emit message(QStringLiteral("Synchronisieren: es spielt gerade nichts auf mehreren Fernsehern"), false);
+        emit message(T("controller.msg.sync_nothing"), false);
         return;
     }
-    emit message(QStringLiteral("Synchronisiere die Fernseher …"), false);
+    emit message(T("controller.msg.syncing"), false);
     startSync();
 }
 
@@ -218,8 +219,8 @@ void Controller::init(int port, const QString& savedLocation, const QString& sav
 
     std::string err;
     if (!server_.start(port, &err)) {
-        emit message(QStringLiteral("Port %1 ist belegt – nutze einen freien Port").arg(port), false);
-        if (!server_.start(0, &err)) emit message(QStringLiteral("Medienserver startet nicht: ") + qs(err), true);
+        emit message(T("controller.msg.port_busy").arg(port), false);
+        if (!server_.start(0, &err)) emit message(T("controller.msg.server_failed").arg(qs(err)), true);
     }
     if (!savedLocation.isEmpty()) {
         if (auto d = load_device(savedLocation.toStdString())) {
@@ -262,7 +263,7 @@ void Controller::setDevice(const DeviceInfo& d) {
     if (!groupNames_.isEmpty() && found_.empty()) found_ = lgcast::discover(2500);  // find the TVs playing along
     refreshGroup();
     emit deviceChanged(qs(d.friendly_name), qs(d.location));
-    emit message(QStringLiteral("Verbunden mit %1 (%2)").arg(qs(d.friendly_name), qs(d.ip)), false);
+    emit message(T("controller.msg.connected").arg(qs(d.friendly_name), qs(d.ip)), false);
     online_ = true;
     updateRemote(true);
 }
@@ -293,15 +294,15 @@ void Controller::updateRemote(bool online) {
 
 void Controller::pairStart(const QString& name, const QString& ip) {
     if (netcast_show_key(ip.toStdString())) emit pairCodeShown(name, ip);
-    else emit message(QStringLiteral("%1 antwortet nicht auf die Kopplungsanfrage").arg(name), true);
+    else emit message(T("controller.msg.pair_no_answer").arg(name), true);
 }
 
 void Controller::pairFinish(const QString& name, const QString& ip, const QString& code) {
     if (netcast_pair(ip.toStdString(), code.toStdString())) {
         QSettings().setValue(devKey(name, "code"), code.trimmed());
-        emit message(QStringLiteral("Gekoppelt mit %1").arg(name), false);
+        emit message(T("controller.msg.paired").arg(name), false);
     } else {
-        emit message(QStringLiteral("Der Code wurde nicht angenommen – bitte erneut koppeln"), true);
+        emit message(T("controller.msg.code_rejected"), true);
     }
     if (name == savedName_) updateRemote(online_);
 }
@@ -309,13 +310,13 @@ void Controller::pairFinish(const QString& name, const QString& ip, const QStrin
 void Controller::unpair(const QString& name, const QString& ip) {
     netcast_unpair(ip.toStdString());
     QSettings().remove(devKey(name, "code"));
-    emit message(QStringLiteral("Kopplung mit %1 aufgehoben").arg(name), false);
+    emit message(T("controller.msg.unpaired").arg(name), false);
     if (name == savedName_) updateRemote(online_);
 }
 
 void Controller::powerToggle() {
     if (savedName_.isEmpty()) {
-        emit message(QStringLiteral("Kein Fernseher bekannt"), true);
+        emit message(T("controller.msg.no_tv_known"), true);
         return;
     }
     QSettings s;
@@ -339,20 +340,20 @@ void Controller::powerToggle() {
             active_ = false;
         }
         if (ctl->power_off(&dev)) {
-            emit message(QStringLiteral("%1 wird ausgeschaltet (%2)").arg(savedName_, QString::fromUtf8(ctl->h.name)), false);
+            emit message(T("controller.msg.power_off_via").arg(savedName_, QString::fromUtf8(ctl->h.name)), false);
             online_ = false;
             updateRemote(false);
             return;
         }
     }
     if (ctl && !online_ && ctl->power_on && ctl->power_on(&dev)) {
-        emit message(QStringLiteral("Einschaltsignal gesendet (%1) – warte auf %2 …").arg(QString::fromUtf8(ctl->h.name), savedName_), false);
+        emit message(T("controller.msg.power_on_sent_via").arg(QString::fromUtf8(ctl->h.name), savedName_), false);
         waitForWake(10);
         return;
     }
     if (online_) {
         if (kind == RemoteKind::LgNetcast && code.isEmpty()) {  // first time: pair, then switch off
-            emit message(QStringLiteral("Zum Ausschalten bitte einmalig koppeln – der Fernseher zeigt gleich einen Code"), false);
+            emit message(T("controller.msg.pair_to_power_off"), false);
             pairStart(savedName_, ip);
             return;
         }
@@ -362,39 +363,38 @@ void Controller::powerToggle() {
             active_ = false;
         }
         if (power_off(ip.toStdString(), kind, code.toStdString())) {
-            emit message(QStringLiteral("%1 wird ausgeschaltet").arg(savedName_), false);
+            emit message(T("controller.msg.power_off").arg(savedName_), false);
             online_ = false;
             updateRemote(false);
         } else {
-            emit message(QStringLiteral("Ausschalten hat nicht geklappt (Kopplung abgelaufen? → Optionen › Geräte › Koppeln)"), true);
+            emit message(T("controller.msg.power_off_failed"), true);
         }
         return;
     }
     const QString mac = s.value(devKey(savedName_, "mac")).toString();
     if (mac.isEmpty() || !wake_on_lan(mac.toStdString())) {
-        emit message(QStringLiteral("Einschalten nicht möglich: MAC-Adresse unbekannt"), true);
+        emit message(T("controller.msg.no_mac"), true);
         return;
     }
-    emit message(QStringLiteral("Einschaltsignal (Wake-on-LAN) gesendet – warte auf %1 …").arg(savedName_), false);
+    emit message(T("controller.msg.wol_sent").arg(savedName_), false);
     waitForWake(10);
 }
 
 void Controller::waitForWake(int attemptsLeft) {
     discover(true);
     if (tv_ && !tv_->transport_state().empty()) {
-        emit message(QStringLiteral("%1 ist eingeschaltet").arg(savedName_), false);
+        emit message(T("controller.msg.powered_on").arg(savedName_), false);
         return;
     }
     if (attemptsLeft <= 0) {
-        emit message(QStringLiteral("%1 reagiert nicht auf Wake-on-LAN – manche Fernseher schalten im Standby das Netzwerk ab "
-                                    "(im TV-Menü nach „Einschalten über LAN/WLAN“ o. ä. suchen)").arg(savedName_), true);
+        emit message(T("controller.msg.wol_no_reaction").arg(savedName_), true);
         return;
     }
     QTimer::singleShot(4000, this, [this, attemptsLeft] { waitForWake(attemptsLeft - 1); });
 }
 
 void Controller::discover(bool quiet) {
-    if (!quiet) emit message(QStringLiteral("Suche Fernseher im Netzwerk …"), false);
+    if (!quiet) emit message(T("controller.msg.searching"), false);
     // devices entered by IP are asked directly, at the same time as the network search
     QStringList manual;
     {
@@ -430,8 +430,7 @@ void Controller::discover(bool quiet) {
     if (quiet && devs.empty()) return;  // nothing new
     emit devicesFound(names, locs, tv_ ? qs(tv_->device().location) : QString());
     if (devs.empty()) {
-        if (!quiet) emit message(QStringLiteral("Kein Fernseher gefunden – ist der TV eingeschaltet und im selben Netz? "
-                                                "Anderes Netz/VPN: Optionen → Geräte → „IP-Gerät hinzufügen“"), true);
+        if (!quiet) emit message(T("controller.msg.none_found"), true);
         online_ = false;
         updateRemote(false);  // the last known TV may still be switched on (Wake-on-LAN)
     }
@@ -440,11 +439,11 @@ void Controller::discover(bool quiet) {
 void Controller::selectDevice(const QString& location) {
     if (tv_ && qs(tv_->device().location) == location) return;
     if (auto d = load_device(location.toStdString())) setDevice(*d);
-    else emit message(QStringLiteral("Gerät antwortet nicht"), true);
+    else emit message(T("controller.msg.no_answer"), true);
 }
 
 void Controller::addManualDevice(const QString& address) {
-    emit message(QStringLiteral("Frage %1 direkt an …").arg(address), false);
+    emit message(T("controller.msg.probing").arg(address), false);
     auto pr = probe_device(address.toStdString());
     if (!pr.device) {
         emit message(qs(pr.error), true);
@@ -461,12 +460,12 @@ void Controller::addManualDevice(const QString& address) {
         locs << qs(f.location);
     }
     emit devicesFound(names, locs, qs(d.location));
-    emit message(QStringLiteral("%1 (%2) hinzugefügt – wird ab jetzt immer direkt angefragt").arg(qs(d.friendly_name), qs(d.ip)), false);
+    emit message(T("controller.msg.ip_added").arg(qs(d.friendly_name), qs(d.ip)), false);
 }
 
 void Controller::removeManualDevice(const QString& name) {
     QSettings().remove(QStringLiteral("devices/%1/address").arg(name));
-    emit message(QStringLiteral("%1 wird nicht mehr direkt per IP angefragt").arg(name), false);
+    emit message(T("controller.msg.ip_removed").arg(name), false);
 }
 
 void Controller::emitPlaylist() { emit playlistChanged(files_, cur_); }
@@ -482,7 +481,7 @@ static QStringList expand(const QStringList& in) {
 void Controller::setFiles(const QStringList& files, bool playNow) {
     QStringList list = expand(files);
     if (list.isEmpty()) {
-        emit message(QStringLiteral("Keine abspielbaren Dateien"), true);
+        emit message(T("controller.msg.no_playable"), true);
         return;
     }
     files_ = list;
@@ -497,7 +496,7 @@ void Controller::addFiles(const QStringList& files) {
     files_ << list;
     if (opts_.normalize) prefetch_loudness(toStd(list));
     emitPlaylist();
-    emit message(QStringLiteral("%1 Datei(en) hinzugefügt").arg(list.size()), false);
+    emit message(T("controller.msg.files_added").arg(list.size()), false);
 }
 
 void Controller::removeAt(int index) {
@@ -556,7 +555,7 @@ void Controller::setTracks(int audio, int subtitle) {
     }
     double at = qMax(0.0, lastPos_);
     plan_ = *plan;
-    emit message(QStringLiteral("Wechsle Ton/Untertitel bei %1 …").arg(qs(fmt_time(at))), false);
+    emit message(T("controller.msg.switch_tracks").arg(qs(fmt_time(at))), false);
     startCurrent(at);
 }
 
@@ -590,7 +589,7 @@ void Controller::clearSession() {
 void Controller::playAt(int index, double offset, bool askResume) {
     if (index < 0 || index >= files_.size()) return;
     if (!tv_) {
-        emit message(QStringLiteral("Kein Fernseher ausgewählt"), true);
+        emit message(T("controller.msg.no_tv_selected"), true);
         return;
     }
     if (active_ && lastPos_ >= 0) rememberPosition(lastPos_, plan_.duration, true);  // switching away from a film
@@ -605,7 +604,7 @@ void Controller::playAt(int index, double offset, bool askResume) {
     cur_ = index;
     emitPlaylist();
     QString name = qs(display_name(files_[index].toStdString()));
-    emit message(QStringLiteral("Bereite vor: ") + name, false);
+    emit message(T("controller.msg.preparing").arg(name), false);
     emit status(QStringLiteral("LOADING"), -1, -1, -1, false);
 
     std::string err;
@@ -683,7 +682,7 @@ void Controller::playAt(int index, double offset, bool askResume) {
                 plan_.mime = "audio/mpeg";
                 plan_.dlna_pn = "MP3";
             }
-            plan_.reason = "Überblenden " + std::to_string(int(crossfade_)) + " s · " + std::to_string(files.size()) + " Titel";
+            plan_.reason = i18n::fmt("controller.reason.crossfade", {std::to_string(int(crossfade_)), std::to_string(files.size())});
         }
     }
     startCurrent(offset);
@@ -740,7 +739,7 @@ void Controller::startCurrent(double offset) {
     }
     if (!r.ok) {
         active_ = false;
-        emit message(QStringLiteral("TV lehnt ab: ") + qs(r.error), true);
+        emit message(T("controller.msg.tv_refuses").arg(qs(r.error)), true);
         return;
     }
     failStreak_ = 0;
@@ -781,7 +780,7 @@ void Controller::startCurrent(double offset) {
 
     QString info = qs(plan_.summary) + QStringLiteral("  ·  ") + qs(mode_name(plan_.mode));
     if (!plan_.reason.empty()) info += QStringLiteral(" (") + qs(plan_.reason) + ")";
-    if (clamped) info += QStringLiteral("  ·  1080p – der Fernseher kann keine höhere Auflösung");
+    if (clamped) info += T("controller.info.clamped");
     int kind = plan_.kind == Kind::Image ? 0 : plan_.kind == Kind::Audio ? 2 : 1;
     emit nowPlaying(qs(plan_.source), info, kind, int(plan_.mode), inSession() ? sessDurs_.value(0) : plan_.duration);
     {
@@ -797,7 +796,7 @@ void Controller::startCurrent(double offset) {
     for (const auto& t : plan_.audio_tracks) al << qs(t.label);
     for (const auto& t : plan_.subtitle_tracks) sl << qs(t.label);
     emit tracksChanged(al, plan_.audio_sel, sl, plan_.subtitle_sel);
-    if (offset <= 0) emit message(QStringLiteral("Spiele: ") + qs(display_name(plan_.source)), false);
+    if (offset <= 0) emit message(T("controller.msg.playing").arg(qs(display_name(plan_.source))), false);
 }
 
 bool Controller::isCurrentUri(const std::string& uri) const {
@@ -875,8 +874,8 @@ bool Controller::buildSlideshow(int index) {
     }
     p.crossfade = crossfade_ > 0 ? crossfade_ : 2;
     p.stream_args = slideArgs_;
-    p.reason = "Diashow · " + std::to_string(images.size()) + " Bilder" +
-               (songs.empty() ? std::string(" · ohne Musik") : " · Musik: " + std::to_string(songs.size()) + " Titel");
+    p.reason = songs.empty() ? i18n::fmt("controller.reason.slides_no_music", {std::to_string(images.size())})
+                             : i18n::fmt("controller.reason.slides_music", {std::to_string(images.size()), std::to_string(songs.size())});
     p.summary = p.reason;
     plan_ = p;
     clearSession();
@@ -897,8 +896,8 @@ void Controller::setNightMode(bool on) {
     if (opts_.night == on) return;
     opts_.night = on;
     if (tv_ && active_ && plan_.kind == Kind::Video && plan_.audio_stream >= 0 && lastPos_ >= 0) {
-        emit message(on ? QStringLiteral("Nachtmodus an – Film läuft an derselben Stelle weiter …")
-                        : QStringLiteral("Nachtmodus aus – Film läuft an derselben Stelle weiter …"), false);
+        emit message(on ? T("controller.msg.night_on")
+                        : T("controller.msg.night_off"), false);
         setTracks(plan_.audio_sel, plan_.subtitle_sel);
     }
 }
@@ -924,7 +923,7 @@ bool Controller::queueNextEpisode() {
         if (files_[i] == nxt) files_.removeAt(i);
     files_.insert(cur_ + 1, nxt);
     emitPlaylist();
-    emit message(QStringLiteral("Serienmodus: nächste Folge ") + QFileInfo(nxt).fileName(), false);
+    emit message(T("controller.msg.next_episode").arg(QFileInfo(nxt).fileName()), false);
     return true;
 }
 
@@ -935,7 +934,7 @@ void Controller::advance() {
         if (repeat_ && !files_.isEmpty()) n = 0;
         else {
             active_ = false;
-            emit message(QStringLiteral("Ende der Wiedergabeliste"), false);
+            emit message(T("controller.msg.playlist_end"), false);
             return;
         }
     }
@@ -945,7 +944,7 @@ void Controller::advance() {
 void Controller::next() {
     if (files_.isEmpty()) return;
     if (cur_ + 1 >= files_.size() && !repeat_ && !(guess_kind(files_.value(cur_).toStdString()) == Kind::Video && queueNextEpisode())) {
-        emit message(QStringLiteral("Das ist schon der letzte Eintrag"), false);
+        emit message(T("controller.msg.last_entry"), false);
         return;
     }
     advance();
@@ -972,7 +971,7 @@ void Controller::togglePause() {
     if (plan_.kind == Kind::Image) {
         slidePaused_ = !slidePaused_;
         slide_.restart();
-        emit message(slidePaused_ ? QStringLiteral("Diashow angehalten") : QStringLiteral("Diashow läuft weiter"), false);
+        emit message(slidePaused_ ? T("controller.msg.slides_paused") : T("controller.msg.slides_resumed"), false);
         return;
     }
     std::string st = tv_->transport_state();
@@ -995,7 +994,7 @@ void Controller::stopPlayback() {
     tv_->stop();
     forExtras([](Renderer& x) { x.stop(); });
     active_ = false;
-    emit message(QStringLiteral("Gestoppt"), false);
+    emit message(T("controller.msg.stopped"), false);
     tick();
 }
 
@@ -1003,12 +1002,12 @@ void Controller::replanAtPosition() {
     if (!tv_ || !active_ || plan_.kind == Kind::Image) return;
     if (plan_.live) {  // radio / PC sound: there is no position – just start the stream again with the filters
         if (starts_with(plan_.source, "screen:")) return;  // screen mirroring has no plugin filters
-        emit message(QStringLiteral("Plugin-Einstellung geändert – Live-Strom startet neu …"), false);
+        emit message(T("controller.msg.plugin_live_restart"), false);
         playAt(cur_, 0, false);
         return;
     }
     const double pos = std::max(0.0, lastPos_);
-    emit message(QStringLiteral("Plugin-Einstellung geändert – starte neu bei %1 …").arg(qs(fmt_time(pos))), false);
+    emit message(T("controller.msg.plugin_restart_at").arg(qs(fmt_time(pos))), false);
     if (inSession()) {
         const int idx = int(files_.indexOf(sessFiles_.value(sessTrack_)));
         if (idx >= 0) playAt(idx, pos, false);
@@ -1020,7 +1019,7 @@ void Controller::replanAtPosition() {
 void Controller::seekTo(double seconds) {
     if (!tv_ || !active_ || plan_.kind == Kind::Image) return;
     if (plan_.live) {
-        emit message(QStringLiteral("Live-Quelle – Spulen nicht möglich"), false);
+        emit message(T("controller.msg.live_no_seek"), false);
         return;
     }
     if (inSession()) {
@@ -1028,14 +1027,14 @@ void Controller::seekTo(double seconds) {
         if (d > 0) seconds = qBound(0.0, seconds, d - 1);
         int idx = int(files_.indexOf(sessFiles_.value(sessTrack_)));
         if (idx < 0) return;
-        emit message(QStringLiteral("Springe zu %1 (Stream wird neu gestartet) …").arg(qs(fmt_time(seconds))), false);
+        emit message(T("controller.msg.seek_restart").arg(qs(fmt_time(seconds))), false);
         playAt(idx, seconds);
         lastPos_ = seconds;
         return;
     }
     if (plan_.duration > 0) seconds = qBound(0.0, seconds, plan_.duration - 1);
     if (is_streamed(plan_)) {
-        emit message(QStringLiteral("Springe zu %1 (Stream wird neu gestartet) …").arg(qs(fmt_time(seconds))), false);
+        emit message(T("controller.msg.seek_restart").arg(qs(fmt_time(seconds))), false);
         startCurrent(seconds);
     } else {
         stopSync();
@@ -1080,7 +1079,7 @@ void Controller::tick() {
     std::string st = tv_->transport_state();
     if (st.empty()) {
         if (lastState_ != "OFFLINE") {
-            emit message(QStringLiteral("Fernseher nicht erreichbar"), true);
+            emit message(T("controller.msg.tv_unreachable"), true);
             online_ = false;
             updateRemote(false);
             offlineSearch_.restart();
@@ -1137,10 +1136,10 @@ void Controller::tick() {
                         int idx = int(files_.indexOf(sessFiles_[k]));
                         if (idx >= 0) cur_ = idx;
                         emitPlaylist();
-                        QString info = QStringLiteral("Titel %1 von %2  ·  %3 (Überblenden %4 s)")
+                        QString info = T("controller.info.session_track")
                                            .arg(k + 1).arg(sessFiles_.size()).arg(qs(mode_name(plan_.mode))).arg(int(plan_.crossfade));
                         emit nowPlaying(sessFiles_[k], info, 2, int(plan_.mode), sessDurs_[k]);
-                        emit message(QStringLiteral("Spiele: ") + qs(display_name(sessFiles_[k].toStdString())), false);
+                        emit message(T("controller.msg.playing").arg(qs(display_name(sessFiles_[k].toStdString()))), false);
                     }
                     pos = mixPos - sessStarts_[size_t(sessTrack_)] + (sessTrack_ == 0 ? sessSs_ : 0.0);
                 }
@@ -1193,10 +1192,10 @@ void Controller::tick() {
                     advance();
                     return;
                 }
-                emit message(nearEnd ? QStringLiteral("Wiedergabe beendet") : QStringLiteral("Am Fernseher gestoppt"), false);
+                emit message(nearEnd ? T("controller.msg.playback_ended") : T("controller.msg.stopped_on_tv"), false);
             } else if (!started_ && since_.elapsed() > 45000) {
                 active_ = false;
-                emit message(QStringLiteral("Der Fernseher hat die Wiedergabe nicht gestartet (Format/Firewall?)"), true);
+                emit message(T("controller.msg.tv_not_started"), true);
             } else if (!started_) {
                 state = QStringLiteral("LOADING");
             }

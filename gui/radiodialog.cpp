@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 Patrick Baumgartner
 #include "radiodialog.hpp"
+#include "i18n_qt.hpp"
 
 #include "media.hpp"
 #include "widgets.hpp"
@@ -33,7 +34,7 @@ constexpr int kUrlRole = Qt::UserRole + 1;
 
 QTreeWidget* stationList(QWidget* parent) {
     auto* t = new QTreeWidget(parent);
-    t->setHeaderLabels({QStringLiteral("Sender"), QStringLiteral("Land"), QStringLiteral("Format"), QStringLiteral("Genre")});
+    t->setHeaderLabels({T("radio.col.station"), T("radio.col.country"), T("radio.col.format"), T("radio.col.genre")});
     t->setRootIsDecorated(false);
     t->setUniformRowHeights(true);
     t->setAlternatingRowColors(true);
@@ -54,7 +55,7 @@ QTreeWidgetItem* stationItem(const QString& name, const QString& url, const QStr
 }  // namespace
 
 RadioDialog::RadioDialog(QWidget* parent) : QDialog(parent), net_(new QNetworkAccessManager(this)) {
-    setWindowTitle(QStringLiteral("Internetradio – LG Cast"));
+    setWindowTitle(T("radio.window_title"));
     resize(860, 680);
     auto* outer = new QVBoxLayout(this);
     outer->setContentsMargins(0, 0, 0, 0);
@@ -70,21 +71,21 @@ RadioDialog::RadioDialog(QWidget* parent) : QDialog(parent), net_(new QNetworkAc
     pl->setContentsMargins(16, 14, 16, 14);
     root->addWidget(panel, 1);
 
-    auto* favTitle = new QLabel(QStringLiteral("FAVORITEN"), panel);
+    auto* favTitle = new QLabel(T("radio.section.favorites"), panel);
     favTitle->setObjectName(QStringLiteral("sectionTitle"));
     pl->addWidget(favTitle);
     favs_ = stationList(panel);
     favs_->setMaximumHeight(170);
     pl->addWidget(favs_);
 
-    auto* searchTitle = new QLabel(QStringLiteral("SENDER SUCHEN"), panel);
+    auto* searchTitle = new QLabel(T("radio.section.search"), panel);
     searchTitle->setObjectName(QStringLiteral("sectionTitle"));
     pl->addWidget(searchTitle);
     auto* row = new QHBoxLayout;
     query_ = new QLineEdit(panel);
-    query_->setPlaceholderText(QStringLiteral("Name, z. B. 1LIVE, Antenne, Jazz … (leer = beliebteste in Deutschland)"));
+    query_->setPlaceholderText(T("radio.search_placeholder"));
     query_->setClearButtonEnabled(true);
-    auto* go = new QPushButton(QStringLiteral("Suchen"), panel);
+    auto* go = new QPushButton(T("radio.btn.search"), panel);
     row->addWidget(query_, 1);
     row->addWidget(go);
     pl->addLayout(row);
@@ -96,11 +97,11 @@ RadioDialog::RadioDialog(QWidget* parent) : QDialog(parent), net_(new QNetworkAc
     pl->addWidget(status_);
 
     auto* buttons = new QHBoxLayout;
-    auto* own = new QPushButton(QStringLiteral("Eigene URL …"), bg);
-    auto* fav = new QPushButton(QStringLiteral("★ Favorit an/aus"), bg);
-    auto* add = new QPushButton(QStringLiteral("Zur Playlist"), bg);
-    auto* play = new QPushButton(QStringLiteral("▶ Abspielen"), bg);
-    auto* close = new QPushButton(QStringLiteral("Schließen"), bg);
+    auto* own = new QPushButton(T("radio.btn.own_url"), bg);
+    auto* fav = new QPushButton(T("radio.btn.favorite"), bg);
+    auto* add = new QPushButton(T("radio.btn.add"), bg);
+    auto* play = new QPushButton(T("radio.btn.play"), bg);
+    auto* close = new QPushButton(T("radio.btn.close"), bg);
     play->setDefault(true);
     buttons->addWidget(own);
     buttons->addWidget(fav);
@@ -151,7 +152,7 @@ void RadioDialog::search(const QString& q) {
     qq.addQueryItem(QStringLiteral("reverse"), QStringLiteral("true"));
     if (q.trimmed().isEmpty()) qq.addQueryItem(QStringLiteral("countrycode"), QStringLiteral("DE"));
     else qq.addQueryItem(QStringLiteral("name"), q.trimmed());
-    status_->setText(QStringLiteral("Suche …"));
+    status_->setText(T("radio.status.searching"));
     ++gen_;
     request(QStringLiteral("/json/stations/search?") + qq.toString(QUrl::FullyEncoded), 0);
 }
@@ -167,7 +168,7 @@ void RadioDialog::request(const QString& pathAndQuery, int server) {
         if (gen != gen_) return;  // a newer search is running
         if (reply->error() != QNetworkReply::NoError) {
             if (server + 1 < kNumServers) return request(pathAndQuery, server + 1);
-            status_->setText(QStringLiteral("Senderverzeichnis nicht erreichbar: ") + reply->errorString());
+            status_->setText(T("radio.status.unreachable").arg(reply->errorString()));
             return;
         }
         const QJsonArray arr = QJsonDocument::fromJson(reply->readAll()).array();
@@ -184,8 +185,8 @@ void RadioDialog::request(const QString& pathAndQuery, int server) {
             results_->addTopLevelItem(
                 stationItem(o.value("name").toString().trimmed(), url, o.value("countrycode").toString(), fmt, tags));
         }
-        status_->setText(arr.isEmpty() ? QStringLiteral("Keine Sender gefunden.")
-                                       : QStringLiteral("%1 Sender · Quelle: radio-browser.info · Doppelklick spielt ab")
+        status_->setText(arr.isEmpty() ? T("radio.status.none")
+                                       : T("radio.status.found")
                                              .arg(results_->topLevelItemCount()));
     });
 }
@@ -224,29 +225,29 @@ void RadioDialog::toggleFavourite() {
         for (int i = favs_->topLevelItemCount() - 1; i >= 0; --i)
             if (favs_->topLevelItem(i)->data(0, kUrlRole).toString() == url) delete favs_->takeTopLevelItem(i);
         lastFocus_ = results_;
-        status_->setText(QStringLiteral("Aus den Favoriten entfernt: ") + it->text(0));
+        status_->setText(T("radio.status.fav_removed").arg(it->text(0)));
     } else {
         favs_->addTopLevelItem(stationItem(it->text(0), url, it->text(1), it->text(2), it->text(3)));
-        status_->setText(QStringLiteral("Zu den Favoriten hinzugefügt: ") + it->text(0));
+        status_->setText(T("radio.status.fav_added").arg(it->text(0)));
     }
     saveFavourites();
 }
 
 void RadioDialog::addOwnUrl() {
     bool ok = false;
-    QString url = QInputDialog::getText(this, QStringLiteral("Eigene Stream-URL"),
-                                        QStringLiteral("Adresse des Radiostreams (http/https):"), QLineEdit::Normal, {}, &ok)
+    QString url = QInputDialog::getText(this, T("radio.own.title"),
+                                        T("radio.own.address"), QLineEdit::Normal, {}, &ok)
                       .trimmed();
     if (!ok || url.isEmpty()) return;
     if (!lgcast::is_live_source(url.toStdString())) {
-        status_->setText(QStringLiteral("Das ist keine http(s)-Adresse."));
+        status_->setText(T("radio.own.not_http"));
         return;
     }
-    QString name = QInputDialog::getText(this, QStringLiteral("Eigene Stream-URL"), QStringLiteral("Name des Senders:"),
+    QString name = QInputDialog::getText(this, T("radio.own.title"), T("radio.own.name"),
                                          QLineEdit::Normal, QUrl(url).host(), &ok)
                        .trimmed();
     if (!ok) return;
     favs_->addTopLevelItem(stationItem(name.isEmpty() ? QUrl(url).host() : name, url, {}, {}, {}));
     saveFavourites();
-    status_->setText(QStringLiteral("Zu den Favoriten hinzugefügt: ") + name);
+    status_->setText(T("radio.status.fav_added").arg(name));
 }

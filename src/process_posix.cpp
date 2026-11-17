@@ -1,3 +1,6 @@
+#include <mutex>
+#include <map>
+#include <set>
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 Patrick Baumgartner
 // Child processes on Linux/macOS: fork + exec with pipes. (Windows: process_win.cpp)
@@ -148,14 +151,53 @@ std::string filter_path(const std::string& path) {
     return path.find_first_of(":'\\,[];") == std::string::npos ? path : filter_safe_path(path);
 }
 
-std::string drawtext_font_option() {
-    static const std::string opt = [] {
+std::string drawtext_font_option(const std::string& text) {
+    static const std::string def = [] {
         std::string font;
         run_capture({"fc-match", "-f", "%{file}", "Sans:bold"}, font);
         font = trim(font);
         return font.empty() ? std::string("font=Sans") : "fontfile=" + filter_path(font);
     }();
-    return opt;
+    // characters the default font may lack: everything beyond Latin-1 / general punctuation
+    std::set<uint32_t> need;
+    for (uint32_t cp : utf8_codepoints(text))
+        if (cp >= 0x250 && !(cp >= 0x2000 && cp <= 0x206F)) need.insert(cp);
+    if (need.empty()) return def;
+    std::string charset;
+    for (uint32_t cp : need) {
+        if (charset.size() > 600) break;  // a sample is enough to find the script's font
+        char b[12];
+        std::snprintf(b, sizeof b, "%s%x", charset.empty() ? "" : " ", cp);
+        charset += b;
+    }
+    static std::mutex m;
+    static std::map<std::string, std::string> cache;
+    std::lock_guard<std::mutex> lk(m);
+    if (auto it = cache.find(charset); it != cache.end()) return it->second;
+    // every font that has all of them; prefer Noto (proper OpenType shaping for Indic scripts), bold, sans-serif
+    std::string list;
+    run_capture({"fc-list", ":charset=" + charset, "file", "style"}, list);
+    std::string best;
+    int bestScore = -100;
+    size_t pos = 0;
+    while (pos < list.size()) {
+        size_t nl = list.find('\n', pos);
+        if (nl == std::string::npos) nl = list.size();
+        const std::string line = list.substr(pos, nl - pos);
+        pos = nl + 1;
+        const size_t colon = line.find(": ");
+        const std::string file = line.substr(0, colon == std::string::npos ? line.size() : colon);
+        if (file.empty()) continue;
+        const std::string style = colon == std::string::npos ? "" : line.substr(colon);
+        int score = 0;
+        if (file.find("Noto") != std::string::npos) score += 4;
+        if (style.find("Bold") != std::string::npos && style.find("Semi") == std::string::npos && style.find("Extra") == std::string::npos) score += 3;
+        if (file.find("Sans") != std::string::npos) score += 2;
+        if (file.find("Serif") != std::string::npos || file.find("Mono") != std::string::npos) score -= 3;
+        if (file.find("UI") != std::string::npos) score -= 1;
+        if (score > bestScore) { bestScore = score; best = file; }
+    }
+    return cache[charset] = best.empty() ? std::string() : "fontfile=" + filter_path(best);  // "": nothing can show it
 }
 
 void terminate_process(pid_t pid) {

@@ -2,7 +2,12 @@
 // Copyright 2026 Patrick Baumgartner
 #include "viz/engine.hpp"
 
+#include "songinfo.hpp"
+#include "util.hpp"
+#include "i18n.hpp"
+
 #include <algorithm>
+#include <cstdlib>
 #include <chrono>
 #include <cmath>
 #include <random>
@@ -20,13 +25,14 @@ uint32_t stable_hash(const std::string& s) {
 }
 
 const std::vector<DropStyleInfo>& drop_styles() {
+    // built on first use (after i18n::init), so the texts are in the chosen language
+    auto style = [](const char* id, bool on) {
+        const std::string k = std::string("vizfx.drop.") + id;
+        return DropStyleInfo{id, i18n::tr((k + ".name").c_str()), i18n::tr((k + ".desc").c_str()), on};
+    };
     static const std::vector<DropStyleInfo> list = {
-        {"darkflash", "Abdunkeln & Blitz", "Wird in der Pause dunkel, beim Drop ein Flashbang, der im Tempo abklingt", true},
-        {"switch", "Effektwechsel", "Harter Schnitt zur nächsten Visualisierung genau auf den Drop", true},
-        {"shockwave", "Schockwelle", "Das Bild zieht sich in der Pause zusammen und macht beim Drop einen Zoom-Stoß", true},
-        {"palette", "Farbexplosion", "Farben verblassen in der Pause, beim Drop schlagartig ein neues Farbschema", true},
-        {"desaturate", "Entsättigen", "Pause in Schwarz-Weiß, beim Drop schießen die Farben übersteigert zurück", true},
-        {"strobe", "Stroboskop", "Mehrere helle Blitze im Takt – nicht für lichtempfindliche Menschen", false},
+        style("darkflash", true), style("switch", true), style("shockwave", true),
+        style("palette", true),   style("desaturate", true), style("strobe", false),
     };
     return list;
 }
@@ -152,7 +158,32 @@ Analysis Engine::shape(const Analysis& in) const {
 }
 
 const Canvas& Engine::render(const Analysis& raw, double t, double dt) {
-    const Analysis a = shape(raw);
+    Analysis a = shape(raw);
+    // dance style + tempo of the song playing now (when its background analysis is done)
+    now_ = t;
+    {  // radio titles announced by the stream (ICY): a track each, from the moment they are heard
+        std::lock_guard<std::mutex> lk(liveMu_);
+        for (const auto& [title, delay] : livePending_) {
+            const auto [artist, song] = split_artist_title(title);
+            add_track(t + delay, "", 0, song);
+            tracks_.back().artist = artist;
+            launch_track(tracks_.back());
+        }
+        livePending_.clear();
+    }
+    // live sources: -2 (no file to analyse) unless the song's genre is known (radio title looked up online)
+    for (const auto& tr : tracks_) {
+        if (tr.start > t) continue;
+        const bool liveTrack = !tr.display.empty();
+        if (liveTrack) { a.dance_style = -2; a.song_bpm = 0; }
+        if (tr.style.valid() && tr.style.wait_for(std::chrono::seconds(0)) == std::future_status::ready) {
+            if (const auto& st = tr.style.get()) { a.dance_style = int(st->style); a.song_bpm = st->bpm; }
+            else if (!liveTrack) { a.dance_style = -1; a.song_bpm = 0; }
+        }
+    }
+    // calibration aid (demo videos, tuning the dance floor): LGCAST_DANCE_STYLE=<number> forces a dance style
+    static const int forcedStyle = [] { const char* e = std::getenv("LGCAST_DANCE_STYLE"); return e && *e ? std::atoi(e) : -1; }();
+    if (forcedStyle >= 0 && forcedStyle < kDanceStyles) a.dance_style = forcedStyle;
     if (started_ < 0) {
         started_ = t;
         switched_at_ = t;
@@ -404,20 +435,26 @@ const Canvas& Engine::post(const Canvas& src, const Analysis& a, double t, const
 // ------------------------------------------------------------------ songs ---
 
 void Engine::add_track(double start, const std::string& path, double offset, const std::string& display) {
-    tracks_.push_back({start, offset, path, display, {}, nullptr, false, -1});
+    tracks_.push_back({start, offset, path, display, "", {}, nullptr, {}, false, -1});
     if (tracks_.size() == 1) launch_track(tracks_.back());  // the first song is needed right away
+}
+
+void Engine::live_song(const std::string& streamTitle, double delay) {
+    std::lock_guard<std::mutex> lk(liveMu_);
+    livePending_.push_back({streamTitle, delay});
 }
 
 void Engine::launch_track(Track& tr) {
     tr.launched = true;
-    const std::string path = tr.path, display = tr.display;
+    const std::string path = tr.path, display = tr.display, liveArtist = tr.artist;
     const int px = std::max(12, rh_ / 13);
     const bool wantTitle = s_.show_title, wantCover = s_.show_cover || s_.palette == "cover";
     const int coverSize = std::max(64, rh_ / 4);
     tr.assets = std::async(std::launch::async, [=] {
         Assets as;
         if (wantTitle) {
-            auto [artist, title] = display.empty() ? artist_title(path) : std::make_pair(std::string("Live"), display);
+            auto [artist, title] = display.empty() ? artist_title(path)
+                                   : std::make_pair(liveArtist.empty() ? std::string(i18n::tr("vizfx.engine.live")) : liveArtist, display);
             as.artist.img = render_text(artist, px * 6 / 10);
             as.artist.glyphs = split_glyphs(as.artist.img);
             as.title.img = render_text(title, px);
@@ -432,6 +469,21 @@ void Engine::launch_track(Track& tr) {
         }
         return as;
     }).share();
+    const bool online = s_.songinfo_online;
+    if (display.empty())  // a file (not a live source): its dance style, analysed in the background
+        tr.style = std::async(std::launch::async, [path, online] { return song_style(path, online); }).share();
+    else if (!tr.artist.empty())  // a radio title: its genre (cached / online) decides the dance
+        tr.style = std::async(std::launch::async, [a = tr.artist, s = display, online]() -> std::optional<SongStyle> {
+            const auto info = song_info(a, s, online);
+            if (!info) return std::nullopt;
+            const auto st = style_from_genre(info->genre);
+            if (!st) return std::nullopt;
+            SongStyle r;
+            r.style = *st;
+            r.from_tag = true;
+            r.year = info->year;
+            return r;
+        }).share();
     if (s_.karaoke && display.empty()) {
         auto ly = std::make_shared<Lyrics>();
         tr.lyrics = ly;
@@ -442,8 +494,24 @@ void Engine::launch_track(Track& tr) {
                 ly->lines = find_lyrics(path, online);
                 ly->imgs.resize(ly->lines.size());
                 ly->loaded.store(true);
+                // one font per song for its script (Punjabi, Japanese …): every line looks the same; pure Latin lines
+                // keep the normal font, mixed lines get a font with both if there is one. No font → no text.
+                std::string sample;
+                for (const auto& l : ly->lines)
+                    if (needs_own_font(l.text)) sample += l.text + " ";
+                const std::string songFont = sample.empty() ? std::string() : drawtext_font_option(sample);
+                const bool noFont = !sample.empty() && songFont.empty();
                 for (size_t i = 0; i < ly->lines.size(); ++i) {
-                    ly->imgs[i].img = render_text(ly->lines[i].text, lpx);
+                    const std::string& txt = ly->lines[i].text;
+                    std::string font;  // "" = chosen for the line itself
+                    if (needs_own_font(txt)) {
+                        if (noFont) { ly->ready.store(int(i) + 1); continue; }  // nothing installed can show it
+                        bool latin = false;
+                        for (char ch : txt) latin |= (ch >= 'A' && ch <= 'Z') || (ch >= 'a' && ch <= 'z');
+                        font = latin ? drawtext_font_option(txt) : songFont;
+                        if (font.empty()) font = songFont;
+                    }
+                    ly->imgs[i].img = render_text(txt, lpx, font);
                     ly->imgs[i].glyphs = split_glyphs(ly->imgs[i].img);
                     ly->ready.store(int(i) + 1);
                 }
@@ -507,8 +575,11 @@ void Engine::blit_text(Canvas& c, const GrayImage& img, float sx0, float sx1, fl
 
 void Engine::draw_titles(Canvas& c, const Analysis& a, double t, const View& v) {
     if (!s_.show_title && !s_.show_cover) return;
-    for (auto& tr : tracks_) {
+    for (size_t k = 0; k < tracks_.size(); ++k) {
+        auto& tr = tracks_[k];
         if (!tr.launched || t < tr.start || !tr.assets.valid()) continue;
+        // a newer title that has started replaces this one (radio: the next song is announced)
+        if (k + 1 < tracks_.size() && tracks_[k + 1].start <= t && tracks_[k + 1].shown >= 0) continue;
         if (tr.shown < 0) {
             // start the animation once everything is ready (a late text still gets its full fly-in)
             if (t > tr.start + 4) continue;

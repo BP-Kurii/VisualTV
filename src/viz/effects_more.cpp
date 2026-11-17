@@ -24,6 +24,11 @@ class Fire : public Effect {
     std::vector<Ember> embers_;
     NoiseTex noise_;
     float time_ = 0, hue_ = 0;
+    // glowing wisps (per eye, half resolution): the brightest flames and the sparks leave trails that rise, flicker
+    // like hot air and fade; plus a soft glow (bloom) around the hottest parts
+    Canvas wisp_[2];
+    std::vector<Pixel> wtmp_;
+    std::vector<float> glowA_, glowB_;
 
     float& H(std::vector<float>& f, int x, int y) { return f[size_t(y) * gw_ + size_t(x)]; }
     static float bil(const std::vector<float>& f, int gw, int gh, float x, float y) {
@@ -128,15 +133,87 @@ public:
         Rgb base = pal(hue_ + 0.05f);
         Rgb smokeTint = pal(hue_ + 0.15f) * 0.08f + Rgb{36, 35, 40};
         const float glow = 0.10f + 0.25f * a.bass + 0.2f * a.beat_env;
+
+        // --- glowing wisps (half resolution, per eye): moved up with a flickering sideways wobble like hot air,
+        // fading; fed by the flame tips and the sparks
+        Canvas& W = wisp_[std::clamp(v.index, 0, 1)];
+        const int ww = std::max(2, w_ / 2), wh = std::max(2, h_ / 2);
+        if (W.w != ww || W.h != wh) { W.resize(ww, wh); W.clear(0xff000000u); }
+        {
+            const float steps = std::max(0.f, v.fdt * 30.f);
+            wtmp_ = W.px;
+            const float rise = (1.4f + 1.2f * power_) * u_ * steps;
+            const float wob = (0.6f + 2.2f * a.treble + 0.8f * a.beat_env) * u_ * steps;
+            const uint32_t m = uint32_t(std::clamp(std::pow(0.9f, steps), 0.f, 1.f) * 256.f);
+            const float fsx = float(gw_) / float(ww), fsy = float(gh_ - 3) / float(wh);
+            const float hShift = flameShift * 0.5f;
+            parallel_rows(wh, [&](int y0, int y1) {
+                for (int y = y0; y < y1; ++y) {
+                    Pixel* o = &W.px[size_t(y) * size_t(ww)];
+                    const float gy = (float(y) + 0.5f) * fsy - 0.5f;
+                    for (int x = 0; x < ww; ++x) {
+                        const float n = noise_.at(float(x) * 0.35f, float(y) * 0.35f + time_ * 40.f) - 0.5f;
+                        const int ix = std::clamp(int(float(x) + n * 2.f * wob), 0, ww - 1), iy = std::clamp(int(float(y) + rise), 0, wh - 1);
+                        const Pixel q = wtmp_[size_t(iy) * size_t(ww) + size_t(ix)];
+                        uint32_t r = ((q >> 16) & 255) * m >> 8, g = ((q >> 8) & 255) * m >> 8, b = (q & 255) * m >> 8;
+                        // the flame tips (hot, but not the solid base) feed in
+                        const float hh = bil(heat_, gw_, gh_, (float(x) - hShift + 0.5f) * fsx - 0.5f, gy);
+                        const float k = smoothstep(0.3f, 0.7f, hh) * (1.f - smoothstep(0.9f, 1.2f, hh));
+                        if (k > 0.01f) {
+                            const Rgb add = pal(hue_ + 0.12f + 0.2f * hh) * (0.09f * k);
+                            r = std::min(255u, r + uint32_t(add.r)); g = std::min(255u, g + uint32_t(add.g)); b = std::min(255u, b + uint32_t(add.b));
+                        }
+                        o[x] = 0xff000000u | (r << 16) | (g << 8) | b;
+                    }
+                }
+            });
+            for (const auto& e : embers_) {  // the sparks leave a trail
+                const float k = 1.f - e.life / e.max;
+                const Rgb col = pal(hue_ + 0.25f + e.hue) * (1.4f * k) + Rgb{255, 220, 160} * (0.5f * k * k);
+                W.splat((e.x + v.shift(e.z)) * 0.5f, e.y * 0.5f, e.size * 0.35f, col * 0.35f);
+            }
+        }
+        // --- glow: the heat field (quarter resolution) blurred – two sliding box passes each way (radius 3 cells)
+        glowA_.resize(heat_.size());
+        glowB_.resize(heat_.size());
+        for (size_t i = 0; i < heat_.size(); ++i) glowA_[i] = smoothstep(0.3f, 1.f, heat_[i]);
+        for (int pass = 0; pass < 2; ++pass) {
+            for (int y = 0; y < gh_; ++y) {
+                const float* in = &glowA_[size_t(y) * size_t(gw_)];
+                float* o = &glowB_[size_t(y) * size_t(gw_)];
+                float sum = 0;
+                for (int k = -3; k <= 3; ++k) sum += in[std::clamp(k, 0, gw_ - 1)];
+                for (int x = 0; x < gw_; ++x) {
+                    o[x] = sum / 7.f;
+                    sum += in[std::min(gw_ - 1, x + 4)] - in[std::max(0, x - 3)];
+                }
+            }
+            for (int x = 0; x < gw_; ++x) {
+                float sum = 0;
+                for (int k = -3; k <= 3; ++k) sum += glowB_[size_t(std::clamp(k, 0, gh_ - 1)) * size_t(gw_) + size_t(x)];
+                for (int y = 0; y < gh_; ++y) {
+                    glowA_[size_t(y) * size_t(gw_) + size_t(x)] = sum / 7.f;
+                    sum += glowB_[size_t(std::min(gh_ - 1, y + 4)) * size_t(gw_) + size_t(x)] - glowB_[size_t(std::max(0, y - 3)) * size_t(gw_) + size_t(x)];
+                }
+            }
+        }
+        const Rgb glowCol = pal(hue_ + 0.18f) * (0.3f + 0.4f * a.beat_env + 0.15f * a.bass);
+        const float wsx = float(ww) / float(w_), wsy = float(wh) / float(h_);
+
+        // --- the picture: smoke, flames (with heat shimmer), the wisps and the glow in one pass
         parallel_rows(h_, [&](int y0, int y1) {
             for (int y = y0; y < y1; ++y) {
                 float vy = float(y) / h_;
                 Rgb bg = Rgb{4, 3, 8} * (1 - vy) + Rgb{14, 7, 9} * vy + base * (glow * vy * vy * 0.6f);
                 Pixel* out = &c.px[size_t(y) * w_];
                 float gy = (y + 0.5f) * sy - 0.5f;
+                // heat shimmer: each row wavers sideways a little, more higher up and with the highs
+                const float shim = (0.25f + 0.9f * a.treble) * (1.15f - vy) * std::sin(gy * 0.9f + time_ * 13.f) +
+                                   0.3f * (1.15f - vy) * std::sin(gy * 2.3f - time_ * 21.f) * a.treble;
+                const float wy = (float(y) + 0.5f) * wsy - 0.5f;
                 for (int x = 0; x < w_; ++x) {
-                    float hh = bil(heat_, gw_, gh_, (x - flameShift + 0.5f) * sx - 0.5f, gy);
-                    float sm = bil(smoke_, gw_, gh_, (x - smokeShift + 0.5f) * sx - 0.5f, gy);
+                    float hh = bil(heat_, gw_, gh_, (x - flameShift + 0.5f) * sx - 0.5f + shim, gy);
+                    float sm = bil(smoke_, gw_, gh_, (x - smokeShift + 0.5f) * sx - 0.5f + shim * 0.6f, gy);
                     float sa = std::min(0.7f, sm * 0.9f);
                     // smoke: grey with a hint of the colour scheme, lit from below by the flames
                     Rgb col = bg * (1 - sa) + smokeTint * sa + base * (sa * glow * 0.5f);
@@ -146,6 +223,8 @@ public:
                         float white = smoothstep(0.72f, 1.05f, hh);
                         col = col + f + Rgb{255, 245, 225} * (0.9f * white);
                     }
+                    const float g = bil(glowA_, gw_, gh_, (x - flameShift + 0.5f) * sx - 0.5f, gy);
+                    col = col + unpack(W.sample((float(x) + 0.5f) * wsx - 0.5f, wy)) + glowCol * g;
                     out[x] = pack(col);
                 }
             }

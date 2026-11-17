@@ -3,6 +3,7 @@
 #include "phoneremote.hpp"
 
 #include "controller.hpp"
+#include "i18n_qt.hpp"
 #include "media.hpp"
 #include "phone_page.hpp"
 #include "settings.hpp"
@@ -16,11 +17,45 @@
 #include <QJsonObject>
 #include <QNetworkInterface>
 #include <QRandomGenerator>
+#include <QRegularExpression>
 #include <QSettings>
 #include <QUrlQuery>
 
 using lgcast::AppRequest;
 using lgcast::AppResponse;
+
+namespace {
+// kPhonePage with the texts of the chosen language filled in (see phone_page.hpp). The language only changes at
+// the next start, so it is built once (thread-safe static init – the HTTP threads call this).
+const std::string& phonePage() {
+    static const std::string page = [] {
+        QString p = QString::fromUtf8(kPhonePage);
+        QJsonObject js;  // texts used by the page's JavaScript: tr("id")
+        static const QRegularExpression jsIds(QStringLiteral(R"re(\btr\("([a-z0-9_.]+)"\))re"));
+        for (auto it = jsIds.globalMatch(p); it.hasNext();) {
+            const QString id = it.next().captured(1);
+            js[id] = T(id.toUtf8().constData());
+        }
+        QString table = QString::fromUtf8(QJsonDocument(js).toJson(QJsonDocument::Compact));
+        table.replace(QLatin1String("</"), QLatin1String("<\\/"));  // never end the <script> early
+        p.replace(QLatin1String("/*L10N*/{}"), table);
+        p.replace(QLatin1String("{{lang}}"), QString::fromStdString(lgcast::i18n::current()).toHtmlEscaped());
+        static const QRegularExpression ids(QStringLiteral(R"re(\{\{(html:)?([a-z0-9_.]+)\}\})re"));
+        QString out;
+        qsizetype last = 0;
+        for (auto it = ids.globalMatch(p); it.hasNext();) {
+            const auto m = it.next();
+            const QString text = T(m.captured(2).toUtf8().constData());
+            out += p.mid(last, m.capturedStart() - last);
+            out += !m.captured(1).isEmpty() ? text : text.toHtmlEscaped();  // html: = trusted markup from the language file
+            last = m.capturedEnd();
+        }
+        out += p.mid(last);
+        return out.toStdString();
+    }();
+    return page;
+}
+}  // namespace
 
 PhoneRemote::PhoneRemote(Controller* ctrl, QObject* parent) : QObject(parent), ctrl_(ctrl) {
     pin_ = pin();
@@ -125,7 +160,7 @@ std::optional<AppResponse> PhoneRemote::handle(const AppRequest& rq) {
     AppResponse r;
     if (rq.method == "GET" && (rq.path == "/" || rq.path == "/remote")) {
         r.type = "text/html; charset=utf-8";
-        r.body = kPhonePage;
+        r.body = phonePage();
         return r;
     }
     if (rq.path == "/manifest.json") {
@@ -137,7 +172,8 @@ std::optional<AppResponse> PhoneRemote::handle(const AppRequest& rq) {
     int status = 401;
     if (!authorized(rq, status)) {
         r.status = status;
-        r.body = status == 429 ? R"({"error":"zu viele Versuche – 1 Minute warten"})" : R"({"error":"PIN"})";
+        r.body = status == 429 ? QJsonDocument(QJsonObject{{"error", T("phone.err.too_many")}}).toJson(QJsonDocument::Compact).toStdString()
+                               : std::string(R"({"error":"PIN"})");
         return r;
     }
     if (rq.path == "/api/state") {

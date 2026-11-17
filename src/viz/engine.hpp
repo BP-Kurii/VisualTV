@@ -3,14 +3,17 @@
 #pragma once
 #include "viz/effects.hpp"
 #include "viz/text.hpp"
+#include "viz/style.hpp"
 #include "viz/track_assets.hpp"
 #include "viz/slideshow.hpp"
 
 #include <atomic>
 
 #include <future>
+#include <optional>
 #include <map>
 #include <memory>
+#include <mutex>
 
 #include <cstdint>
 #include <random>
@@ -38,6 +41,7 @@ struct EngineSettings {
     bool show_cover = false;  // album cover flies in with the title
     bool karaoke = false;     // synced lyrics from .lrc files
     bool lyrics_online = false;  // karaoke: missing lyrics from lrclib.net (cached)
+    bool songinfo_online = false;  // genre / year of songs without tags and of radio titles from MusicBrainz (cached)
 };
 
 // German names/descriptions of the drop styles (for the options window)
@@ -60,6 +64,9 @@ public:
     // A song that starts at engine time `start` (at position `offset` inside the file): its title,
     // cover, cover colours and lyrics are prepared in the background as needed.
     void add_track(double start, const std::string& path, double offset = 0, const std::string& display = "");
+    // Live radio: the stream announced a new title ("Artist - Title", ICY). It is heard `delay` seconds after the
+    // current stream time (the live look-ahead). Thread-safe; shown and used from the next frame on.
+    void live_song(const std::string& streamTitle, double delay);
     // Photo slideshow instead of an effect (music video); offset = position inside the show.
     void set_slides(std::vector<std::string> images, double interval, double offset, bool captions = false,
                     bool places_online = false);
@@ -127,12 +134,17 @@ private:
     struct Track {
         double start, offset;
         std::string path, display;  // display: fixed title (live sources) instead of the file's tags
+        std::string artist;         // live songs: the artist line (else "Live")
         std::shared_future<Assets> assets;
         std::shared_ptr<Lyrics> lyrics;
+        std::shared_future<std::optional<SongStyle>> style;  // dance style, analysed in the background
         bool launched = false;
         double shown = -1;  // when the title animation actually started (assets ready, ≥ start)
     };
     std::vector<Track> tracks_;
+    std::mutex liveMu_;
+    std::vector<std::pair<std::string, double>> livePending_;  // ICY titles not shown yet: title, delay
+    double now_ = 0;  // stream time of the last frame
     int coverTrack_ = -1;  // track whose cover colours are on screen
     void launch_track(Track& tr);
     bool tracks_visible(double t) const;

@@ -2,6 +2,8 @@
 // Copyright 2026 Patrick Baumgartner
 #include "phoneaudio.hpp"
 
+#include "i18n_qt.hpp"
+
 #include <QDBusConnection>
 #include <QDBusInterface>
 #include <QDBusMessage>
@@ -83,12 +85,12 @@ bool BtAgent::allow(const QDBusObjectPath& device) {
 static void reject(const QDBusMessage& msg) {
     msg.setDelayedReply(true);
     QDBusConnection::systemBus().send(msg.createErrorReply(QStringLiteral("org.bluez.Error.Rejected"),
-                                                           QStringLiteral("Kopplung nur über LG Cast › Handy koppeln")));
+                                                           T("phoneaudio.agent.rejected")));
 }
 
 void BtAgent::RequestConfirmation(const QDBusObjectPath& device, uint passkey, const QDBusMessage& msg) {
     if (!allow(device)) return reject(msg);
-    emit owner_->message(QStringLiteral("Handy gekoppelt (Code %1)").arg(passkey, 6, 10, QLatin1Char('0')), false);
+    emit owner_->message(T("phoneaudio.paired").arg(passkey, 6, 10, QLatin1Char('0')), false);
 }
 void BtAgent::RequestAuthorization(const QDBusObjectPath& device, const QDBusMessage& msg) {
     if (!allow(device)) reject(msg);
@@ -108,7 +110,7 @@ PhoneAudio::PhoneAudio(QObject* parent) : QObject(parent) {
         pairing_ = false;
         setAdapter("Discoverable", false);
         registerAgent(false);
-        emit message(QStringLiteral("Kopplung beendet – der PC ist für neue Handys nicht mehr sichtbar"), false);
+        emit message(T("phoneaudio.pairing_ended"), false);
     });
 }
 
@@ -201,7 +203,7 @@ void PhoneAudio::startPairing() {
     pairingEnd_.start(180000);
     const QString name = bluez("/org/bluez/hci0", "org.freedesktop.DBus.Properties", "Get", {"org.bluez.Adapter1", "Alias"})
                              .arguments().value(0).value<QDBusVariant>().variant().toString();
-    emit message(QStringLiteral("Der PC ist jetzt 3 Minuten als „%1“ sichtbar – am Handy unter Bluetooth koppeln").arg(name), false);
+    emit message(T("phoneaudio.pairing_started").arg(name), false);
 }
 
 QStringList PhoneAudio::pairedPhones() {

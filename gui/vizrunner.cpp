@@ -80,6 +80,7 @@ void VizRunner::rebuild() {
     es.show_cover = cfg_.cover;
     es.karaoke = cfg_.karaoke;
     es.lyrics_online = cfg_.karaoke && cfg_.lyricsOnline;
+    es.songinfo_online = cfg_.songInfoOnline;
     engine_ = std::make_unique<Engine>(es);
 }
 

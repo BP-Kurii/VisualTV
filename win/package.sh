@@ -6,15 +6,15 @@
 #   win/package.sh            → dist/LG-Cast-<version>-windows-x64/ and dist/LG-Cast-<version>-windows-x64.zip
 #
 # Needs (see INSTALL.md › "Windows-Paket bauen"): mingw-w64 (posix), the Linux Qt 6 of the same version,
-# Qt for Windows (MinGW) and the Windows builds of ffmpeg and adb in $LGCAST_WINTC
-# (default ~/.local/share/lgcast-wintc: qt/<ver>/mingw_64, dl-ffmpeg/*/bin, dl-adb/platform-tools).
+# Qt for Windows (MinGW) and the Windows build of adb in $LGCAST_WINTC
+# (default ~/.local/share/lgcast-wintc: qt/<ver>/mingw_64, dl-adb/platform-tools).
+# FFmpeg is NOT shipped: the app sets it up on first start (download after accepting its licence).
 set -euo pipefail
 cd "$(dirname "$(readlink -f "$0")")/.."
 
 TC="${LGCAST_WINTC:-$HOME/.local/share/lgcast-wintc}"
 QTVER="$(qmake6 -query QT_VERSION 2>/dev/null || /usr/lib/qt6/bin/qmake -query QT_VERSION)"
 Q="$TC/qt/$QTVER/mingw_64"
-FF="$(ls -d "$TC"/dl-ffmpeg/*/bin 2>/dev/null | head -1)"
 ADB="$TC/dl-adb/platform-tools"
 VERSION="$(sed -n 's/^project(lgcast VERSION \([0-9.]*\).*/\1/p' CMakeLists.txt)"
 NAME="LG-Cast-$VERSION-windows-x64"
@@ -24,7 +24,7 @@ SIGN_DIR="${LGCAST_SIGN_DIR:-$HOME/.config/lgcast-signing}"
 SIGN_KEY="$SIGN_DIR/blackpro-codesign.key"
 SIGN_CRT="$SIGN_DIR/blackpro-codesign.crt"
 
-for need in "$Q/bin/Qt6Core.dll" "$FF/ffmpeg.exe" "$ADB/adb.exe"; do
+for need in "$Q/bin/Qt6Core.dll" "$ADB/adb.exe"; do
     [[ -e "$need" ]] || { echo "fehlt: $need  (siehe INSTALL.md)" >&2; exit 1; }
 done
 
@@ -46,11 +46,9 @@ cp "$Q/plugins/platforms/qwindows.dll" "$OUT/platforms/"
 cp "$Q/plugins/styles/qwindowsvistastyle.dll" "$OUT/styles/"
 cp "$Q/plugins/imageformats/"{qjpeg,qgif,qico,qsvg}.dll "$OUT/imageformats/"
 cp "$Q/plugins/tls/qschannelbackend.dll" "$OUT/tls/"   # HTTPS via Windows' own TLS (radio list, lyrics)
-# helpers: ffmpeg/ffprobe (streaming, analysis), adb (Fire TV)
-cp "$FF/ffmpeg.exe" "$FF/ffprobe.exe" "$OUT/"
+# helper: adb (Fire TV). FFmpeg is set up by the app itself on first start.
 cp "$ADB/adb.exe" "$ADB/AdbWinApi.dll" "$ADB/AdbWinUsbApi.dll" "$OUT/"
 # licenses
-cp "$(dirname "$FF")/LICENSE.txt" "$OUT/licenses/ffmpeg-GPL.txt" 2>/dev/null || true
 cp "$ADB/NOTICE.txt" "$OUT/licenses/adb-NOTICE.txt" 2>/dev/null || true
 # Qt is LGPL v3 (which builds on the GPL v3 text): both licence texts must travel with the Qt DLLs
 cp /usr/share/common-licenses/LGPL-3 "$OUT/licenses/Qt-LGPL-3.0.txt"
@@ -64,7 +62,10 @@ LG Cast bündelt:
   gegen eigene Qt-Builds derselben Version austauschen. Quellcode: https://download.qt.io/archive/qt/$QTMM/$QTVER/single/
 - Die MinGW-Laufzeit von GCC (libgcc_s_seh-1.dll, libstdc++-6.dll, libwinpthread-1.dll; GPL mit GCC Runtime
   Library Exception bzw. MIT/BSD) – nötig für die Qt-DLLs.
-- FFmpeg (GPL, Build von BtbN, https://github.com/BtbN/FFmpeg-Builds) als eigene Programme ffmpeg.exe/ffprobe.exe.
+
+Nicht enthalten: FFmpeg. LG Cast bietet beim ersten Start an, es herunterzuladen (aktueller GPL-Build von
+https://github.com/BtbN/FFmpeg-Builds, nach Zustimmung zur GPL v3) und nach %LOCALAPPDATA%\lgcast\ffmpeg\bin
+einzurichten; die Lizenz des Builds liegt dann daneben.
 - adb aus den Android SDK Platform-Tools (Apache 2.0 / siehe adb-NOTICE.txt).
 TXT
 # signing: everything without a signature yet (Qt and adb already carry The Qt Company's / Google's)
@@ -92,6 +93,11 @@ cp README.md "$OUT/LIESMICH.md"
 cp LICENSE "$OUT/LICENSE.txt"
 cp NOTICE "$OUT/NOTICE.txt"
 [[ -f INSTALL.md ]] && cp INSTALL.md "$OUT/INSTALL.md"
+# install without admin rights: copy to %LOCALAPPDATA%\Programs, shortcuts, start (then the app sets up FFmpeg)
+cp win/installieren.cmd win/deinstallieren.cmd "$OUT/"
+printf '\xef\xbb\xbf' > "$OUT/install.ps1"   # UTF-8 BOM: Windows PowerShell 5 reads umlauts correctly
+cat win/install.ps1 >> "$OUT/install.ps1"
+sed -i 's/\r*$/\r/' "$OUT/installieren.cmd" "$OUT/deinstallieren.cmd" "$OUT/install.ps1"   # Windows line endings
 
 echo "== ZIP"
 rm -f "dist/$NAME.zip"

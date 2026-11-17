@@ -11,6 +11,8 @@
 //   lgcast-capture [--width 1920] [--height 1080] [--fps 30] [--audio 1] [--encoder auto|nvenc|cpu]
 #include "media.hpp"
 #include "util.hpp"
+#include "i18n.hpp"
+#include "plugins.hpp"
 
 #include <QCoreApplication>
 #include <QDBusArgument>
@@ -258,6 +260,8 @@ std::string default_monitor() {
 }  // namespace
 
 int main(int argc, char** argv) {
+    lgcast::use_tools_dir();  // LG Cast's own ffmpeg (set up from the GUI) comes first
+    lgcast::i18n::init();      // language: configured / system (language/<code>.json)
     QCoreApplication app(argc, argv);
     bool setup = false, audio = true;
     int W = 1920, H = 1080, fps = 30;
@@ -283,7 +287,7 @@ int main(int argc, char** argv) {
     Portal portal;
     auto screen = open_screen(portal);
     if (!screen) {
-        std::fprintf(stderr, "lgcast-capture: keine Bildschirm-Freigabe (abgelehnt oder Portal fehlt)\n");
+        std::fprintf(stderr, "lgcast-capture: no screen share (refused or portal missing)\n");
         return 2;
     }
     if (setup) {
@@ -292,7 +296,7 @@ int main(int argc, char** argv) {
         return 0;
     }
 #ifndef LGCAST_HAVE_PIPEWIRE
-    std::fprintf(stderr, "lgcast-capture: ohne PipeWire-Unterstützung gebaut (libpipewire-0.3-dev fehlte)\n");
+    std::fprintf(stderr, "lgcast-capture: built without PipeWire support (libpipewire-0.3-dev was missing)\n");
     close_session(*screen);
     return 3;
 #else
@@ -300,7 +304,7 @@ int main(int argc, char** argv) {
     PwState pw;
     pw.latest = &latest;
     if (!start_pipewire(pw, screen->fd, screen->node)) {
-        std::fprintf(stderr, "lgcast-capture: PipeWire-Strom konnte nicht geöffnet werden\n");
+        std::fprintf(stderr, "lgcast-capture: could not open the PipeWire stream\n");
         close_session(*screen);
         return 4;
     }
@@ -321,7 +325,7 @@ int main(int argc, char** argv) {
         rgb = latest.rgb_order;
     }
     if (sw <= 0) {
-        std::fprintf(stderr, "lgcast-capture: kein Bild vom Bildschirm\n");
+        std::fprintf(stderr, "lgcast-capture: no picture from the screen\n");
         close_session(*screen);
         return 5;
     }
@@ -365,7 +369,7 @@ int main(int argc, char** argv) {
         args.insert(args.end(), {"-bsf:v", "dump_extra=freq=keyframe", "-muxdelay", "0.1", "-f", "rtp_mpegts", rtp + (rtp.find('?') == std::string::npos ? "?" : "&") + "pkt_size=1328"});
     else
         args.insert(args.end(), {"-f", "mpegts", "pipe:1"});
-    std::fprintf(stderr, "lgcast-capture: %dx%d → %dx%d @%d fps, H.264 %s, Ton %s\n", sw, sh, W, H, fps, encoder.c_str(), audio ? "an" : "aus");
+    std::fprintf(stderr, "lgcast-capture: %dx%d → %dx%d @%d fps, H.264 %s, sound %s\n", sw, sh, W, H, fps, encoder.c_str(), audio ? "on" : "off");
     int in_fd = -1;
     pid_t ff = spawn_writer(args, in_fd, cache_dir() + "/ffmpeg.log");
     if (ff <= 0) return 6;

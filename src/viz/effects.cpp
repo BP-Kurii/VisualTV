@@ -3,6 +3,7 @@
 #include "viz/effects.hpp"
 #include "viz/fxutil.hpp"
 #include "viz/plugin_effects.hpp"
+#include "i18n.hpp"
 
 #include <algorithm>
 #include <atomic>
@@ -721,12 +722,20 @@ static std::vector<EffectInfo> build_effects() {
         {"fractal", "Fraktalflug", "Endloser Flug in das Apfelmännchen, Tempo nach dem Bass, Farben rollen im Takt", &fx::make_fractal},
         {"cubewall", "Würfelwand", "Wand aus Würfeln: jede Spalte drückt mit ihrem Frequenzband heraus, Wellen im Beat, beim Drop fliegt sie auseinander", &fx::make_cubewall},
         {"djbooth", "DJ-Pult", "Aus Sicht des DJs: Player mit echter Wellenform, Mischpult, springende Menge, Lichtkegel, Lichterorgel, Lauflicht, Discokugel; beim Drop Strobo und Hände hoch", &fx::make_djbooth},
+        {"dancefloor", "Tanzfläche", "Silhouetten-Tänzer im Bühnenlicht, Tanzstil nach Genre oder Klang: Clubtanz, Pop-Solotanz, Breakdance mit Schnitten und Bullet-Time, Lambada, Tango, Headbangen, Schmusetanz, Jumpstyle, Rockband, Rap, Ballett, Kawaii-Metal, 90er-Dance, Bhangra, Hakken, Rock'n'Roll, Schunkeln und Polonaise, 70er-Disco, 60er-Twist", &fx::make_dancefloor},
+        {"oneline", "Eine Linie", "Eine einzige Neonlinie ist der Boden und wächst zu Figuren: Spaziergänger, Tänzer, Reiter, Katze, Hund, Vogel, Haus, Auto, Herz, Baum, Delfin, Augen, Musiknoten, Bassboxen, ein rundlicher Kerl, ein großer Falke im Flügelschlag – sie verwandelt sich von einer in die nächste; dazwischen kleine Szenen (Wanderung über Berg und Tal, zwei begegnen sich, Kamera wirbelt, ein Herz steigt auf, jemand läuft auf die Kamera zu); Kamerafahrten im Rhythmus, beim Drop ein pulsierender Ring; lange Leuchtspuren, dahinter ein Flug durch Lichter und Neonringe, die aus der Tiefe herankommen (in 3D bis vor den Bildschirm)", &fx::make_oneline},
+        {"firebeasts", "Feuertiere", "Tiere aus Neonlinien, die brennen: ein Leopard sprintet oder schleicht durch die nächtliche Savanne, ein Turmfalke steht im Rüttelflug am Nachthimmel – Flammen züngeln aus ihren Konturen, beim Drop gehen sie ganz in Flammen auf und die Augen glühen", &fx::make_firebeasts},
         {"neoncity", "Neon-Stadt", "Nasse Straße bei Nacht: jedes Leuchtschild hängt an einem Frequenzband, Läden, Autos, Regen, Spiegelungen; beim Drop ein Blitz", &fx::make_neoncity},
         {"pulsar", "Pulsar", "Ein Neutronenstern dreht sich – sein Lichtstrahl trifft genau auf jedem Beat, Magnetfeld, Sternbeben beim Drop", &fx::make_pulsar},
         {"rhythmrun", "Rhythmus-Lauf", "Eine Leuchtfigur läuft und springt: Hindernisse kommen genau auf den Beats, Lichtkugeln dazwischen", &fx::make_rhythmrun},
         {"kaleido", "Kaleidoskop", "Spiegelt wechselnde Effekte zu einem rotierenden Mandala", &fx::make_kaleido},
     };
     for (auto& e : plugin_effects(l)) l.push_back(std::move(e));
+    // names and descriptions in the chosen language (effect.<id>.name / .desc; plugins: <plugin>/<ext>.name …)
+    for (auto& e : l) {
+        e.name = i18n::tr_or("effect." + e.id + ".name", e.name);
+        e.description = i18n::tr_or("effect." + e.id + ".desc", e.description);
+    }
     return l;
 }
 

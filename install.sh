@@ -33,6 +33,7 @@ if [[ "${1:-}" == "--uninstall" ]]; then
     rm -f "$BIN/lgcast" "$BIN"/lgcast-* "$APPS/lgcast-gui.desktop" "$APPS/lgcast-play.desktop" \
           "$ICONS/lgcast.svg" "$AUTOSTART"
     rm -rf "${PREFIX:?}/lib/lgcast"   # shipped plugins (own plugins in ~/.local/share/lgcast/plugins stay)
+    rm -rf "${PREFIX:?}/share/lgcast/language"   # shipped translations (own ones in ~/.local/share/lgcast/language stay)
     refresh
     echo "LG Cast entfernt. (Einstellungen: ~/.config/lgcast, Cache: ~/.cache/lgcast, eigene Plugins: ~/.local/share/lgcast/plugins)"
     exit 0
@@ -54,6 +55,12 @@ if [[ -x bin/lgcast-gui && ! -f CMakeLists.txt ]]; then
     fi
     mkdir -p "$BIN"
     for f in bin/*; do install -m 755 "$f" "$BIN/"; done
+    # translations (language/<code>.json + flags): replaced as a whole
+    if [[ -d share/lgcast/language ]]; then
+        rm -rf "${PREFIX:?}/share/lgcast/language"
+        mkdir -p "$PREFIX/share/lgcast/language"
+        for f in share/lgcast/language/*; do install -m 644 "$f" "$PREFIX/share/lgcast/language/"; done
+    fi
     # shipped plugins: replaced as a whole (old ones that are no longer shipped disappear)
     if [[ -d lib/lgcast/plugins ]]; then
         rm -rf "${PREFIX:?}/lib/lgcast/plugins"

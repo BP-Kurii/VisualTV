@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 Patrick Baumgartner
 #include "vizconfig.hpp"
+#include "i18n_qt.hpp"
 #include "viz/effects.hpp"
 #include "viz/engine.hpp"
 
@@ -14,39 +15,39 @@ QList<VizEffectEntry> vizEffects() {
 }
 
 QList<QPair<QString, QString>> vizPalettes() {
-    return {{"random", "✦ Zufällig (Wechsel alle 10–30 s)"},
-            {"cover", "♫ Cover-Farben (aus dem Albumcover)"},
-            {"theme", "Theme-Farben"},
-            {"neon", "Neon"},
-            {"rainbow", "Regenbogen"},
-            {"fire", "Feuer"},
-            {"ice", "Eis"},
-            {"sunset", "Sonnenuntergang"},
-            {"matrix", "Matrix"},
-            {"ocean", "Ozean"},
-            {"aurora", "Polarlicht"},
-            {"lava", "Lava"},
-            {"gold", "Gold"},
-            {"cyberpunk", "Cyberpunk"},
-            {"vaporwave", "Vaporwave"},
-            {"candy", "Zuckerwatte"},
-            {"forest", "Wald"},
-            {"mono", "Silber (monochrom)"},
-            {"emerald", "Smaragd"},
-            {"ruby", "Rubin"},
-            {"sakura", "Kirschblüte"},
-            {"autumn", "Herbst"},
-            {"tropical", "Tropen"},
-            {"deepsea", "Tiefsee"},
-            {"toxic", "Giftgrün"},
-            {"miami", "Miami"},
-            {"copper", "Kupfer & Rosé"},
-            {"cosmic", "Kosmos"},
-            {"police", "Blaulicht"},
-            {"desert", "Wüste"},
-            {"electric", "Elektro"},
-            {"halloween", "Halloween"},
-            {"christmas", "Weihnachten"}};
+    return {{"random", T("viz.palette.random")},
+            {"cover", T("viz.palette.cover")},
+            {"theme", T("viz.palette.theme")},
+            {"neon", T("viz.palette.neon")},
+            {"rainbow", T("viz.palette.rainbow")},
+            {"fire", T("viz.palette.fire")},
+            {"ice", T("viz.palette.ice")},
+            {"sunset", T("viz.palette.sunset")},
+            {"matrix", T("viz.palette.matrix")},
+            {"ocean", T("viz.palette.ocean")},
+            {"aurora", T("viz.palette.aurora")},
+            {"lava", T("viz.palette.lava")},
+            {"gold", T("viz.palette.gold")},
+            {"cyberpunk", T("viz.palette.cyberpunk")},
+            {"vaporwave", T("viz.palette.vaporwave")},
+            {"candy", T("viz.palette.candy")},
+            {"forest", T("viz.palette.forest")},
+            {"mono", T("viz.palette.mono")},
+            {"emerald", T("viz.palette.emerald")},
+            {"ruby", T("viz.palette.ruby")},
+            {"sakura", T("viz.palette.sakura")},
+            {"autumn", T("viz.palette.autumn")},
+            {"tropical", T("viz.palette.tropical")},
+            {"deepsea", T("viz.palette.deepsea")},
+            {"toxic", T("viz.palette.toxic")},
+            {"miami", T("viz.palette.miami")},
+            {"copper", T("viz.palette.copper")},
+            {"cosmic", T("viz.palette.cosmic")},
+            {"police", T("viz.palette.police")},
+            {"desert", T("viz.palette.desert")},
+            {"electric", T("viz.palette.electric")},
+            {"halloween", T("viz.palette.halloween")},
+            {"christmas", T("viz.palette.christmas")}};
 }
 
 QList<DropStyleEntry> vizDropStyles() {
@@ -80,6 +81,8 @@ VizConfig VizConfig::load() {
     c.cover = s.value("cover", c.cover).toBool();
     c.karaoke = s.value("karaoke", c.karaoke).toBool();
     c.lyricsOnline = s.value("lyricsOnline", c.lyricsOnline).toBool();
+    c.songInfoOnline = s.value("songInfoOnline", c.songInfoOnline).toBool();
+    c.rampSeconds = s.value("rampSeconds", c.rampSeconds).toInt();
     c.stereo = s.value("stereo", c.stereo).toBool();
     c.stereoFormat = s.value("stereoFormat", c.stereoFormat).toString();
     c.depth = s.value("depth", c.depth).toDouble();
@@ -115,6 +118,8 @@ void VizConfig::save() const {
     s.setValue("cover", cover);
     s.setValue("karaoke", karaoke);
     s.setValue("lyricsOnline", lyricsOnline);
+    s.setValue("songInfoOnline", songInfoOnline);
+    s.setValue("rampSeconds", rampSeconds);
     s.setValue("stereo", stereo);
     s.setValue("stereoFormat", stereoFormat);
     s.setValue("depth", depth);
@@ -144,6 +149,8 @@ QStringList VizConfig::toArgs(const QColor& a1, const QColor& a2) const {
     if (cover) a << "--cover";
     if (karaoke) a << "--karaoke";
     if (karaoke && lyricsOnline) a << "--lyrics-online";
+    if (songInfoOnline) a << "--songinfo-online";
+    a << "--ramp" << QString::number(rampSeconds);
     if (stereo) a << "--stereo" << stereoFormat << "--depth" << QString::number(depth, 'f', 2);
     if (drops && !dropStyles.isEmpty()) a << "--drops" << dropStyles.join(',');
     // (lgcast-viz uses at least 0.6 s – without any look-ahead nothing could land on the beat)

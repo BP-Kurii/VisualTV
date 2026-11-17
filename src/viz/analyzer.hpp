@@ -47,6 +47,9 @@ struct Analysis {
     bool accent = false;     // a single hit in a calm part (in this frame)
     float accent_strength = 0;
     double pause_break = -1, pause_impact = -1;  // a short pause in the groove (fill) around now
+    // the current song's dance style (viz/style.hpp, DanceStyle; -1 = not analysed yet, -2 = live source) and tempo
+    int dance_style = -1;
+    float song_bpm = 0;
 };
 
 class Analyzer {

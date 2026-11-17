@@ -8,6 +8,7 @@
 //              [--mode fixed|random|cycle] [--preset tunnel] [--pool tunnel,plasma] [--cycle 30]
 //              [--palette theme|rainbow|fire|ice|neon|sunset|…|random]  (all: see palette_names()) [--accent ff2bd6 --accent2 00e5ff]
 //              [--sensitivity 1.0] [--quality fast|balanced|high] [--encoder auto|nvenc|cpu]
+//              [--ramp 10]                        soft start: seconds at lower quality (x264, 0 = off)
 //              [--title] [--cover] [--karaoke]   animated title, album cover, synced .lrc lyrics
 //              [--palette cover]                  colours from the album cover
 //              [--raw]            raw BGRA frames instead of MPEG-TS (debugging)
@@ -27,8 +28,12 @@
 //              [--list]           list effects (id<TAB>name<TAB>description)
 #include "media.hpp"
 #include "util.hpp"
+#include "i18n.hpp"
+#include "plugins.hpp"
 #include "viz/engine.hpp"
+#include "icy.hpp"
 #include "viz/structure.hpp"
+#include "viz/style.hpp"
 
 #include <algorithm>
 #include <cerrno>
@@ -231,7 +236,11 @@ static double probe_duration(const std::string& file) {
 }
 
 int main(int argc, char** argv) {
+    lgcast::use_tools_dir();  // LG Cast's own ffmpeg (set up from the GUI) comes first
+    lgcast::i18n::init();      // language: configured / system (language/<code>.json)
+    lgcast::plugins::all();    // load plugins (and their translations) once, before threads start
     std::string out_file, quality = "balanced", enc_pref = "auto";
+    double rampSec = 10;
     std::vector<std::string> inputs;
     std::vector<double> durations, gains;
     std::string afilter;  // audio filters from plugins (equalizer, speed): decoder and encoder alike
@@ -242,7 +251,7 @@ int main(int argc, char** argv) {
     bool slideCaptions = false, placesOnline = false;
     int fps = 30;
     float sens = 1.f;
-    bool raw = false, seeded = false, analyze = false, structure = false;
+    bool raw = false, seeded = false, analyze = false, structure = false, style = false;
     double lookRadio = 10, lookPc = 3, lookPhone = 3;
     EngineSettings es;
     for (int i = 1; i < argc; ++i) {
@@ -274,11 +283,13 @@ int main(int argc, char** argv) {
         else if (a == "--accent2") es.accent2 = parse_hex(next(), es.accent2);
         else if (a == "--sensitivity") sens = float(std::atof(next().c_str()));
         else if (a == "--quality") quality = next();
+        else if (a == "--ramp") rampSec = std::max(0.0, std::atof(next().c_str()));
         else if (a == "--encoder") enc_pref = next();
         else if (a == "--title") es.show_title = true;
         else if (a == "--cover") es.show_cover = true;
         else if (a == "--karaoke") es.karaoke = true;
         else if (a == "--lyrics-online") es.lyrics_online = true;
+        else if (a == "--songinfo-online") es.songinfo_online = true;
         else if (a == "--stereo") es.stereo = next();
         else if (a == "--depth") es.depth = float(std::atof(next().c_str()));
         else if (a == "--seed") { es.seed = uint32_t(std::strtoul(next().c_str(), nullptr, 10)); seeded = true; }
@@ -288,6 +299,7 @@ int main(int argc, char** argv) {
         else if (a == "--duration") duration = std::atof(next().c_str());
         else if (a == "--analyze") analyze = true;
         else if (a == "--structure") structure = true;
+        else if (a == "--style") style = true;
         else if (a == "--lookahead-radio") lookRadio = std::atof(next().c_str());
         else if (a == "--lookahead-pc") lookPc = std::atof(next().c_str());
         else if (a == "--lookahead-phone") lookPhone = std::atof(next().c_str());
@@ -296,12 +308,12 @@ int main(int argc, char** argv) {
             for (auto& e : effects()) std::printf("%s\t%s\t%s\n", e.id.c_str(), e.name.c_str(), e.description.c_str());
             return 0;
         } else {
-            std::fprintf(stderr, "lgcast-viz: unbekannte Option %s\n", a.c_str());
+            std::fprintf(stderr, "lgcast-viz: unknown option %s\n", a.c_str());
             return 2;
         }
     }
     if (inputs.empty()) {
-        std::fprintf(stderr, "lgcast-viz: --input fehlt\n");
+        std::fprintf(stderr, "lgcast-viz: --input is missing\n");
         return 2;
     }
     const std::string input = inputs.front();
@@ -315,20 +327,33 @@ int main(int argc, char** argv) {
     }
     // stream time at which every file starts (single file: just 0)
     const std::vector<double> starts = session ? session_starts(durations, crossfade, ss) : std::vector<double>{0};
+    if (style) {  // calibration aid: dance style + measured features of every --input
+        static const char* names[] = {"Club", "Breakdance", "Latin", "Tango", "Headbang", "Slow", "Jumpstyle", "Pop", "Band", "Rap", "Classical", "Kawaii", "Eurodance",
+                                      "Bhangra", "Hakken", "RockNRoll", "Schunkeln", "Disco", "Twist"};
+        for (const auto& in : inputs) {
+            auto st = song_style(in, es.songinfo_online);
+            if (!st) { std::printf("%-12s %s\n", "?", in.c_str()); continue; }
+            std::printf("%-11s%s bpm %5.1f hat8 %.2f off %.2f sub %.2f high %.3f flat %.3f jit %.3f  %s\n",
+                        names[int(st->style)], st->from_tag ? "*" : " ", double(st->bpm), double(st->hat8), double(st->offbeat),
+                        double(st->sub), double(st->high), double(st->flat), double(st->jitter),
+                        in.substr(in.find_last_of('/') + 1).c_str());
+        }
+        return 0;
+    }
     if (structure) {  // calibration aid: the song map of the (first) file
         auto f = song_features(input);
-        if (!f) { std::fprintf(stderr, "lgcast-viz: Analyse fehlgeschlagen\n"); return 1; }
+        if (!f) { std::fprintf(stderr, "lgcast-viz: analysis failed\n"); return 1; }
         SongMap m = segment(*f, 0, true);
         auto mmss = [](double t) { char b[16]; std::snprintf(b, sizeof b, "%d:%05.2f", int(t / 60), t - 60 * int(t / 60)); return std::string(b); };
         static const char* kinds[] = {"Pause", "Break", "Drop"};
-        for (const auto& c : m.calm) std::printf("ruhig     %s – %s\n", mmss(c.first).c_str(), c.second < 0 ? "Ende" : mmss(c.second).c_str());
+        for (const auto& c : m.calm) std::printf("calm      %s – %s\n", mmss(c.first).c_str(), c.second < 0 ? "end" : mmss(c.second).c_str());
         for (const auto& d : m.drops)
-            std::printf("%-9s Bass weg %s, zurück %s%s%s\n", kinds[d.kind], mmss(d.brk).c_str(), mmss(d.impact).c_str(),
-                        d.build >= 0 && d.kind == 2 ? ", Aufbau ab " : "", d.build >= 0 && d.kind == 2 ? mmss(d.build).c_str() : "");
-        for (const auto& a2 : m.accents) std::printf("Akzent    %s (%.2f)\n", mmss(a2.first).c_str(), a2.second);
-        std::printf("Energie  ");
+            std::printf("%-9s bass gone %s, back %s%s%s\n", kinds[d.kind], mmss(d.brk).c_str(), mmss(d.impact).c_str(),
+                        d.build >= 0 && d.kind == 2 ? ", build-up from " : "", d.build >= 0 && d.kind == 2 ? mmss(d.build).c_str() : "");
+        for (const auto& a2 : m.accents) std::printf("accent    %s (%.2f)\n", mmss(a2.first).c_str(), a2.second);
+        std::printf("energy   ");
         for (size_t i = 0; i < m.energy.size(); i += size_t(10.0 / m.step)) std::printf("%d", std::min(9, int(m.energy[i] * 10)));
-        std::printf("  (alle 10 s, 0–9)\n");
+        std::printf("  (every 10 s, 0–9)\n");
         return 0;
     }
     if (es.stereo != "tab" && es.stereo != "sbs") es.stereo = "off";
@@ -340,7 +365,8 @@ int main(int argc, char** argv) {
     es.width = std::clamp(es.width & ~1, 160, 3840);
     es.height = std::clamp(es.height & ~1, 90, 2160);
     fps = std::clamp(fps, 10, 60);
-    if (es.height > 1080) fps = std::min(fps, 30);  // 1440p/4K: encoder can't do 60 fps in real time
+    // 1440p/4K live: the encoder can't do 60 fps in real time (raw frames for the demo video are not live)
+    if (es.height > 1080 && !raw) fps = std::min(fps, 30);
 
 #ifdef _WIN32
     // binary stdout/stdin (else every \n in the MPEG-TS stream becomes \r\n); LG Cast ends us with
@@ -432,17 +458,31 @@ int main(int argc, char** argv) {
         hp.width = es.width;
         hp.height = es.height;
         hp.fps = fps;
-        hp.gop = live ? fps : fps * 2;
-        hp.low_latency = live;  // radio / PC sound: no encoder look-ahead (~7 s instead of ~14 s to the TV)
+        // PC sound / phone: no encoder look-ahead (~7 s instead of ~14 s to the TV). Internet radio keeps the
+        // normal encoder: the delay doesn't matter there, and without look-ahead the frame sizes jump so much that
+        // the TV's sound stuttered every second (measured 2026-11-13)
+        const bool radio = live && starts_with(lower(input), "http");
+        hp.low_latency = live && !radio;
+        hp.gop = hp.low_latency ? fps : fps * 2;
+        // the first seconds (--ramp, default 10) at lower quality: less to chew on for the TV while it fills its buffer – clean sound from the
+        // start; the LG shows some picture fragments during these seconds, which is the accepted price (2026-11-13)
+        hp.ramp_frames = int(rampSec * fps);
         hp.level = es.height > 1440 ? (fps > 30 ? "5.2" : "5.1")
                  : es.height > 1080 ? (fps > 30 ? "5.1" : "5.0")
                  : es.height > 720 && fps > 30 ? "4.2" : "4.1";
         hp.maxrate = es.height > 1440 ? "50M" : es.height > 1080 ? "35M" : "20M";
         hp.bufsize = es.height > 1440 ? "100M" : es.height > 1080 ? "70M" : "40M";
+        if (radio) {  // radio: the server holds the cushion and delivers evenly – moderate caps, bursts ≤ ~1 s
+            hp.maxrate = es.height > 1440 ? "30M" : es.height > 1080 ? "20M" : es.height > 720 ? "14M" : "9M";
+            hp.bufsize = hp.maxrate;
+        } else if (live) {  // PC sound / phone: hardly any cushion – big bursts (busy scenes) would starve the sound
+            hp.maxrate = es.height > 1440 ? "20M" : es.height > 1080 ? "12M" : es.height > 720 ? "8M" : "5M";
+            hp.bufsize = es.height > 1440 ? "10M" : es.height > 1080 ? "6M" : es.height > 720 ? "4M" : "2500k";  // bursts ≤ ~0.5 s
+        }
         // 3D needs the frame-packing SEI so the TV switches automatically – only x264 can write it
         if (es.stereo != "off") hp.frame_packing = es.stereo == "tab" ? "4" : "3";
         const std::string encoder = choose_h264_encoder(enc_pref, hp, es.stereo != "off");
-        std::fprintf(stderr, "lgcast-viz: H.264-Encoder %s (Wunsch: %s)\n", encoder.c_str(), enc_pref.c_str());
+        std::fprintf(stderr, "lgcast-viz: H.264 encoder %s (requested: %s)\n", encoder.c_str(), enc_pref.c_str());
         std::vector<std::string> enc = {"ffmpeg", "-hide_banner", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "yuv420p",
                                         "-video_size", size, "-framerate", std::to_string(fps)};
         // live: no probing of the inputs (format/rate are known). ffmpeg would read audio from the FIFO before
@@ -474,8 +514,10 @@ int main(int argc, char** argv) {
         }
         auto va = h264_args(encoder, hp);
         enc.insert(enc.end(), va.begin(), va.end());
-        enc.insert(enc.end(), {"-c:a", "aac", "-b:a", "256k", "-ac", "2", "-shortest"});
-        if (live) enc.insert(enc.end(), {"-flush_packets", "1"});
+        // 48 kHz to the TV: TVs run their audio at the broadcast rate and resample 44.1 kHz on the fly, which can
+        // be heard as small dropouts (analysis stays at 44.1 kHz)
+        enc.insert(enc.end(), {"-c:a", "aac", "-b:a", "256k", "-ac", "2", "-ar", "48000", "-shortest"});
+        if (hp.low_latency) enc.insert(enc.end(), {"-flush_packets", "1"});  // PC sound: every packet out at once
         enc.insert(enc.end(), {"-f", "mpegts", "pipe:1"});
         int in_fd = -1;
         enc_pid = spawn_writer(enc, in_fd, log);
@@ -489,7 +531,7 @@ int main(int argc, char** argv) {
         engine.set_slides(slides, slideSeconds, ss, slideCaptions, placesOnline);
         engine.wait_slides(10);
     }
-    if (live) engine.add_track(0, input, 0, name.empty() ? std::string("Live") : name);
+    if (live) engine.add_track(0, input, 0, name.empty() ? std::string(i18n::tr("vizfx.engine.live")) : name);
     else if (!silence)
         for (size_t i = 0; i < inputs.size(); ++i) engine.add_track(ss + starts[i], inputs[i], i == 0 ? ss : 0.0);
     // analyses "now" and 2 s ahead (upcoming beats) – live sources only 0.4 s: every second of look-ahead
@@ -501,6 +543,10 @@ int main(int argc, char** argv) {
         look = std::clamp(look, 0.6, 30.0);
     }
     PcmFeeder feeder(look, 44100, sens);
+    // internet radio: the stream's titles (ICY), shown when they are heard (after the look-ahead) and – with
+    // --songinfo-online – looked up for their genre. Declared after the engine: stops before it goes away.
+    IcyWatcher icy;
+    if (live && starts_with(lower(input), "http")) icy.start(input, [&engine, look](const std::string& t) { engine.live_song(t, look); });
     // files: the whole song is analysed first (cached) – the first one before the picture starts
     std::vector<std::pair<std::future<std::shared_ptr<const SongMap>>, std::pair<double, double>>> pendingMaps;
     if (!live && !silence) {
@@ -575,7 +621,7 @@ int main(int argc, char** argv) {
 
     if (bench > 0) {
         double secs = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
-        std::printf("%s %dx%d: %ld Frames in %.2fs = %.1f fps (Echtzeit-Faktor %.1fx)\n", engine.current().c_str(), es.width,
+        std::printf("%s %dx%d: %ld frames in %.2fs = %.1f fps (realtime factor %.1fx)\n", engine.current().c_str(), es.width,
                     es.height, frame, secs, frame / secs, frame / secs / fps);
     }
     if (writer) writer->finish();

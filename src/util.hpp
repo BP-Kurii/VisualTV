@@ -2,6 +2,7 @@
 // Copyright 2026 Patrick Baumgartner
 #pragma once
 #include <optional>
+#include <cstdint>
 #include <string>
 #include <sys/types.h>
 #include <vector>
@@ -29,6 +30,12 @@ std::string basename_of(const std::string& path);
 std::string extension_of(const std::string& path);  // lower-case, without dot
 std::string cache_dir();                             // created if missing
 std::string config_dir();                            // created if missing
+// LG Cast's own copy of ffmpeg/ffprobe (set up from the GUI when the system has none):
+// Windows %LOCALAPPDATA%/lgcast/ffmpeg/bin, Linux ~/.local/share/lgcast/ffmpeg/bin (not created here)
+std::string tools_dir();
+// Put tools_dir() in front of this process's PATH if it exists – every program calls this at start, so
+// "ffmpeg" / "ffprobe" (also in child processes) find that copy. Returns true if it was added.
+bool use_tools_dir();
 void make_dir(const std::string& path);              // one level, private (0700); no error if it exists
 
 // Run a program (no shell) and capture stdout. Returns exit status or -1.
@@ -48,8 +55,11 @@ std::string filter_safe_path(const std::string& path);
 // A path as a filter option value without creating anything: unchanged when harmless, otherwise quoted/escaped
 // (Windows: always – "C:" alone needs it).
 std::string filter_path(const std::string& path);
-// drawtext font option for a bold sans-serif system font ("fontfile=…"; "font=Sans" if none found)
-std::string drawtext_font_option();
+// drawtext font option for a bold sans-serif system font ("fontfile=…"; "font=Sans" if none found). With `text`:
+// a font that has all of its characters (lyrics in Punjabi, Japanese, Russian …); "" if no installed font has them.
+std::string drawtext_font_option(const std::string& text = "");
+// Unicode code points of a UTF-8 string (invalid bytes are skipped)
+std::vector<uint32_t> utf8_codepoints(const std::string& s);
 
 // Ask a spawned process to stop (SIGTERM; on Windows it is ended) / wait for it and get its exit code (-1 = unknown).
 void terminate_process(pid_t pid);

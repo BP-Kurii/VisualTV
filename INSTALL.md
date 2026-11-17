@@ -88,18 +88,28 @@ sudo apt install libqrencode4        # QR-Code für die Handy-Fernbedienung
 1. **Vor dem Entpacken:** Rechtsklick auf die ZIP-Datei → *Eigenschaften* → unten **„Zulassen“** anhaken → OK.
    (Sonst markiert Windows jede entpackte Datei als „aus dem Internet“. Das passiert auch bei Kopien von einer
    Netzwerkfreigabe, die über ihre IP-Adresse angesprochen wird.)
-2. Entpacken, z. B. nach `C:\Programme\LG Cast` oder in den eigenen Benutzerordner. Alles Nötige ist dabei:
-   Qt, ffmpeg und adb.
+2. Entpacken, egal wohin (z. B. in den Download-Ordner). Qt und adb sind dabei, es muss nichts weiter installiert
+   werden – auch kein Git, kein Python o. Ä.
 3. **Einmalig:** `zertifikat\zertifikat-installieren.cmd` doppelklicken und die Administrator-Abfrage bestätigen.
    Damit vertraut der PC den Programmen von „Patrick Baumgartner (BlackPro)“. Das Zertifikat ist selbst
    ausgestellt und gilt nur auf PCs, auf denen es so eingetragen wurde.
-4. `lgcast-gui.exe` starten.
-3. Beim ersten Start fragt die **Windows-Firewall**, ob LG Cast im Netzwerk kommunizieren darf.
+4. **`installieren.cmd` doppelklicken.** Das kopiert LG Cast ohne Administratorrechte nach
+   `%LOCALAPPDATA%\Programs\LG Cast`, legt Verknüpfungen im Startmenü und auf dem Desktop an und startet die App.
+   (Wer nichts installieren will, startet einfach `lgcast-gui.exe` im entpackten Ordner.)
+5. **FFmpeg einrichten:** FFmpeg ist ein eigenständiges Projekt mit eigener Lizenz und daher nicht im Paket. Fehlt es,
+   bietet LG Cast beim Start an, es einzurichten: Lizenzbedingungen (GPL v3) lesen und zustimmen, dann lädt die App
+   den aktuellen Windows-Build von [BtbN/FFmpeg-Builds](https://github.com/BtbN/FFmpeg-Builds) (ca. 100–200 MB),
+   entpackt ihn nach `%LOCALAPPDATA%\lgcast\ffmpeg\bin` und trägt den Ordner in den Benutzer-`PATH` ein. Später
+   jederzeit unter *Optionen › Über › FFmpeg › Einrichten …*
+6. Beim ersten Start fragt die **Windows-Firewall**, ob LG Cast im Netzwerk kommunizieren darf.
    **„Private Netzwerke“ zulassen**. Ohne diese Erlaubnis findet der Fernseher die Medien nicht.
    Das Heimnetz muss in Windows als **privates Netzwerk** eingestellt sein
    (*Einstellungen › Netzwerk und Internet › Eigenschaften*).
-4. Optional: Für den **Autostart** eine Verknüpfung zu `lgcast-gui.exe --minimized` in den Autostart-Ordner legen
+7. Optional: Für den **Autostart** eine Verknüpfung zu `lgcast-gui.exe --minimized` in den Autostart-Ordner legen
    (`Win+R` → `shell:startup`).
+
+**Deinstallieren:** Startmenü › *LG Cast deinstallieren* (oder `deinstallieren.cmd`). Einstellungen in
+`%APPDATA%\lgcast` und FFmpeg in `%LOCALAPPDATA%\lgcast\ffmpeg` bleiben erhalten.
 
 **Wenn Windows den Start trotzdem verweigert** (blaues Fenster ohne „Trotzdem ausführen“): Das ist die
 **Intelligente App-Steuerung** von Windows 11. Sie lässt nur Programme mit einem Zertifikat einer offiziellen
@@ -127,7 +137,7 @@ sudo apt install g++-mingw-w64-x86-64-posix cmake qt6-base-dev python3-venv
 TC=~/.local/share/lgcast-wintc; mkdir -p $TC && cd $TC
 python3 -m venv venv && ./venv/bin/pip install aqtinstall
 ./venv/bin/aqt install-qt windows desktop 6.4.2 win64_mingw --outputdir qt   # gleiche Version wie das Linux-Qt
-# ffmpeg (BtbN, GPL) nach $TC/dl-ffmpeg/<ordner>/bin, Android platform-tools nach $TC/dl-adb/platform-tools
+# Android platform-tools nach $TC/dl-adb/platform-tools (FFmpeg wird nicht mitgeliefert, die App richtet es ein)
 cd -; win/package.sh          # → dist/LG-Cast-<version>-windows-x64.zip
 ```
 
@@ -152,7 +162,7 @@ Die CMake-Toolchain liegt in `cmake/mingw-w64-x86_64.cmake`. Die Windows-spezifi
 |---|---|---|
 | `LG-Cast-<v>-source.zip` | Quellcode ohne Build-Ordner und Testmedien | entpacken, `./install.sh` (baut selbst) |
 | `LG-Cast-<v>-linux-x64.zip` | fertige Programme in `bin/`, mitgelieferte Plugins in `lib/lgcast/plugins/`, Plugin-SDK in `sdk/`, `install.sh`, Icon, Anleitungen | entpacken, `./install.sh` (kein Compiler nötig; braucht `ffmpeg` und die Qt-6-Laufzeit, z. B. Ubuntu/Pop!_OS 24.04) |
-| `LG-Cast-<v>-windows-x64.zip` | alle Programme + Qt, ffmpeg, adb, mitgelieferte Plugins in `plugins\`, Plugin-SDK in `sdk\` | entpacken, `lgcast-gui.exe` starten |
+| `LG-Cast-<v>-windows-x64.zip` | alle Programme + Qt, adb, mitgelieferte Plugins in `plugins\`, Plugin-SDK in `sdk\`, `installieren.cmd` / `deinstallieren.cmd` | entpacken, `installieren.cmd` doppelklicken; FFmpeg richtet die App beim ersten Start ein |
 
 Welche Programme in die Pakete kommen, bestimmen die `install(TARGETS …)`-Zeilen in `CMakeLists.txt`.
 Neue Programme landen dadurch automatisch in den Paketen.

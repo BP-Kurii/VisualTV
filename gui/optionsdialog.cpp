@@ -4,6 +4,10 @@
 
 #include "pluginui.hpp"
 #include "appinfo.hpp"
+#include "i18n_qt.hpp"
+#include <QProcess>
+#include "ffmpegsetup.hpp"
+#include "util.hpp"
 #include "plugins.hpp"
 
 #include "media.hpp"
@@ -64,7 +68,7 @@ bool setAutostart(bool on) {
     QFile f(path);
     if (!f.open(QIODevice::WriteOnly | QIODevice::Truncate)) return false;
     QTextStream ts(&f);
-    ts << "[Desktop Entry]\nType=Application\nName=LG Cast\nComment=Medien auf den Fernseher streamen\n"
+    ts << "[Desktop Entry]\nType=Application\nName=LG Cast\nComment=" << T("options.autostart.comment") << "\n"
        << "Exec=" << QCoreApplication::applicationFilePath() << " --minimized\n"
        << "Icon=lgcast\nTerminal=false\nX-GNOME-Autostart-enabled=true\n";
     return true;
@@ -106,19 +110,20 @@ QString humanSize(qint64 b) {
 }
 // what lives in ~/.cache/lgcast, grouped for the cache tab
 struct CacheGroup {
-    QString title, desc;
+    const char* title;     // translation ids, looked up when shown
+    const char* desc;
     QStringList patterns;  // relative to the cache folder; trailing "/" = whole folder
 };
 const QList<CacheGroup>& cacheGroups() {
     static const QList<CacheGroup> g = {
-        {QStringLiteral("Vorschaubilder"), QStringLiteral("Bilder für TV-Vorschau, Filmstreifen und Medientasten-Anzeige"), {"thumbs/"}},
-        {QStringLiteral("Umgewandelte Bilder"), QStringLiteral("Fotos, die für den Fernseher in JPEG umgerechnet wurden"), {"*.jpg"}},
-        {QStringLiteral("Songtexte"), QStringLiteral("von lrclib.net geladene Karaoke-Texte"), {"lyrics/"}},
-        {QStringLiteral("Untertitel"), QStringLiteral("heruntergeladene Untertitel"), {"subs/"}},
-        {QStringLiteral("Ortsnamen"), QStringLiteral("für Foto-Koordinaten nachgeschlagene Orte (OpenStreetMap)"), {"places.tsv"}},
-        {QStringLiteral("Lautheitsmessungen"), QStringLiteral("für den Lautstärkeausgleich (werden bei Bedarf neu gemessen)"), {"loudness.tsv"}},
-        {QStringLiteral("Protokolle"), QStringLiteral("ffmpeg- und HTTP-Protokoll (für die Fehlersuche)"), {"ffmpeg.log", "http.log"}},
-        {QStringLiteral("Temporäres"), QStringLiteral("Hilfsdateien laufender Streams"), {"sublinks/", "text-*", "viz-*", "slides-*"}},
+        {"options.cache.thumbs", "options.cache.thumbs_desc", {"thumbs/"}},
+        {"options.cache.images", "options.cache.images_desc", {"*.jpg"}},
+        {"options.cache.lyrics", "options.cache.lyrics_desc", {"lyrics/"}},
+        {"options.cache.subs", "options.cache.subs_desc", {"subs/"}},
+        {"options.cache.places", "options.cache.places_desc", {"places.tsv"}},
+        {"options.cache.loudness", "options.cache.loudness_desc", {"loudness.tsv"}},
+        {"options.cache.logs", "options.cache.logs_desc", {"ffmpeg.log", "http.log"}},
+        {"options.cache.temp", "options.cache.temp_desc", {"sublinks/", "text-*", "viz-*", "slides-*"}},
     };
     return g;
 }
@@ -145,7 +150,7 @@ int settingsCount(const QString& group) {
 // --------------------------------------------------------------- dialog ---
 
 OptionsDialog::OptionsDialog(QWidget* parent) : QDialog(parent) {
-    setWindowTitle(QStringLiteral("Optionen – LG Cast"));
+    setWindowTitle(T("options.window_title"));
     resize(900, 620);
     auto* outer = new QVBoxLayout(this);
     outer->setContentsMargins(0, 0, 0, 0);
@@ -154,28 +159,28 @@ OptionsDialog::OptionsDialog(QWidget* parent) : QDialog(parent) {
     auto* root = new QVBoxLayout(bg);
     root->setContentsMargins(20, 16, 20, 16);
     root->setSpacing(12);
-    auto* title = new QLabel(QStringLiteral("OPTIONEN"), bg);
+    auto* title = new QLabel(T("options.title"), bg);
     title->setObjectName(QStringLiteral("sectionTitle"));
     root->addWidget(title);
 
     tabs_ = new QTabWidget(bg);
     tabs_->setUsesScrollButtons(false);
-    tabs_->addTab(buildPlayback(), QStringLiteral("Wiedergabe"));
-    tabs_->addTab(buildVideo(), QStringLiteral("Video && Untertitel"));
-    tabs_->addTab(buildViz(), QStringLiteral("Visualisierungen"));
-    tabs_->addTab(buildNetwork(), QStringLiteral("Netzwerk"));
-    tabs_->addTab(buildDevices(), QStringLiteral("Geräte"));
-    tabs_->addTab(buildCache(), QStringLiteral("Cache"));
-    tabs_->addTab(buildGeneral(), QStringLiteral("Allgemein"));
+    tabs_->addTab(buildPlayback(), T("options.tab.playback"));
+    tabs_->addTab(buildVideo(), T("options.tab.video"));
+    tabs_->addTab(buildViz(), T("options.tab.viz"));
+    tabs_->addTab(buildNetwork(), T("options.tab.network"));
+    tabs_->addTab(buildDevices(), T("options.tab.devices"));
+    tabs_->addTab(buildCache(), T("options.tab.cache"));
+    tabs_->addTab(buildGeneral(), T("options.tab.general"));
     plugins_ = new PluginsPage(tabs_);
     connect(plugins_, &PluginsPage::changed, this, &OptionsDialog::pluginsChanged);
-    tabs_->addTab(plugins_, QStringLiteral("Plugins"));
-    tabs_->addTab(buildAbout(), QStringLiteral("Über"));  // always the last tab – new tabs go before it
+    tabs_->addTab(plugins_, T("options.tab.plugins"));
+    tabs_->addTab(buildAbout(), T("options.tab.about"));  // always the last tab – new tabs go before it
     root->addWidget(tabs_, 1);
 
     auto* bottom = new QHBoxLayout;
-    bottom->addWidget(hint(QStringLiteral("Änderungen gelten sofort."), bg), 1);
-    auto* close = new QPushButton(QStringLiteral("Schließen"), bg);
+    bottom->addWidget(hint(T("options.changes_apply"), bg), 1);
+    auto* close = new QPushButton(T("options.close"), bg);
     close->setDefault(true);
     close->setMinimumWidth(120);
     connect(close, &QPushButton::clicked, this, &QDialog::close);
@@ -190,7 +195,7 @@ OptionsDialog::OptionsDialog(QWidget* parent) : QDialog(parent) {
             VizConfig c = VizConfig::load();
             QSignalBlocker b(vizEnabled_);
             vizEnabled_->setChecked(c.enabled);
-            vizSummary_->setText(QStringLiteral("%1 Effekte · %2p · %3 fps%4")
+            vizSummary_->setText(T("options.viz.summary")
                                      .arg(c.pool.size()).arg(c.resolution.height()).arg(c.fps)
                                      .arg(c.stereo ? QStringLiteral(" · 3D") : QString()));
         }
@@ -214,33 +219,30 @@ QWidget* OptionsDialog::buildPlayback() {
     interval_ = new QSpinBox(w);
     interval_->setRange(0, 600);
     interval_->setSuffix(QStringLiteral(" s"));
-    interval_->setSpecialValueText(QStringLiteral("manuell"));
-    f->addRow(QStringLiteral("Diashow-Intervall"), interval_);
-    slideVideo_ = new QCheckBox(QStringLiteral("Diashow als Musikvideo – Schwenks, Übergänge im Takt, Drops"), w);
-    slideVideo_->setToolTip(QStringLiteral("Startet man ein Bild, werden die folgenden Bilder der Playlist mit Hintergrundmusik\n"
-                                           "zu einem Video: Ken-Burns-Schwenks, Bildwechsel auf dem Beat nach dem Intervall,\n"
-                                           "Spezialübergang bei Drops. Auflösung, Titel und Drop-Effekte wie bei den Visualisierungen."));
+    interval_->setSpecialValueText(T("options.playback.manual"));
+    f->addRow(T("options.playback.interval"), interval_);
+    slideVideo_ = new QCheckBox(T("options.playback.slide_video"), w);
+    slideVideo_->setToolTip(T("options.playback.slide_video_tip"));
     f->addRow(QString(), slideVideo_);
     slideMusic_ = new QComboBox(w);
-    slideMusic_->addItems({QStringLiteral("Musik aus der Playlist"), QStringLiteral("Musik aus einem Ordner"), QStringLiteral("Ohne Musik")});
+    slideMusic_->addItems({T("options.playback.music_playlist"), T("options.playback.music_folder"), T("options.playback.music_none")});
     slideDir_ = new QPushButton(w);
     auto* mrow = new QHBoxLayout;
     mrow->addWidget(slideMusic_, 1);
     mrow->addWidget(slideDir_, 1);
-    f->addRow(QStringLiteral("Hintergrundmusik"), mrow);
-    captions_ = new QCheckBox(QStringLiteral("Aufnahmedatum und Ort einblenden (aus den Foto-Daten)"), w);
-    captions_->setToolTip(QStringLiteral("„12. Mai 2023 · Malcesine, Italien“ unten links – bei Einzelbildern und in der Diashow.\n"
-                                         "Hochkant gespeicherte Handyfotos werden unabhängig davon immer richtig herum gezeigt."));
+    f->addRow(T("options.playback.background_music"), mrow);
+    captions_ = new QCheckBox(T("options.playback.captions"), w);
+    captions_->setToolTip(T("options.playback.captions_tip"));
     f->addRow(QString(), captions_);
-    placesOnline_ = new QCheckBox(QStringLiteral("Ortsnamen über OpenStreetMap nachschlagen (sendet die GPS-Position des Fotos)"), w);
-    placesOnline_->setToolTip(QStringLiteral("Ohne: nur schon bekannte Orte. Ergebnisse werden gespeichert (Cache)."));
+    placesOnline_ = new QCheckBox(T("options.playback.places_online"), w);
+    placesOnline_->setToolTip(T("options.playback.places_online_tip"));
     f->addRow(QString(), placesOnline_);
     connect(captions_, &QCheckBox::toggled, this, &OptionsDialog::commit);
     connect(placesOnline_, &QCheckBox::toggled, this, &OptionsDialog::commit);
     connect(slideVideo_, &QCheckBox::toggled, this, &OptionsDialog::commit);
     connect(slideMusic_, &QComboBox::currentIndexChanged, this, &OptionsDialog::commit);
     connect(slideDir_, &QPushButton::clicked, this, [this] {
-        const QString d = QFileDialog::getExistingDirectory(this, QStringLiteral("Ordner mit Hintergrundmusik"), slideDirPath_);
+        const QString d = QFileDialog::getExistingDirectory(this, T("options.playback.music_folder_title"), slideDirPath_);
         if (d.isEmpty()) return;
         slideDirPath_ = d;
         if (slideMusic_->currentIndex() != 1) slideMusic_->setCurrentIndex(1);  // commits
@@ -249,14 +251,14 @@ QWidget* OptionsDialog::buildPlayback() {
     crossfade_ = new QSpinBox(w);
     crossfade_->setRange(0, 12);
     crossfade_->setSuffix(QStringLiteral(" s"));
-    crossfade_->setSpecialValueText(QStringLiteral("aus"));
-    crossfade_->setToolTip(QStringLiteral("Aufeinanderfolgende Musikdateien laufen als ein Stream und gehen ineinander über"));
-    f->addRow(QStringLiteral("Überblenden (Musik)"), crossfade_);
-    normalize_ = new QCheckBox(QStringLiteral("Lautstärkeausgleich – alle Lieder gleich laut (EBU R128, −16 LUFS)"), w);
+    crossfade_->setSpecialValueText(T("options.playback.off"));
+    crossfade_->setToolTip(T("options.playback.crossfade_tip"));
+    f->addRow(T("options.playback.crossfade"), crossfade_);
+    normalize_ = new QCheckBox(T("options.playback.normalize"), w);
     f->addRow(QString(), normalize_);
-    series_ = new QCheckBox(QStringLiteral("Serienmodus – nächste Folge automatisch, Ton/Untertitel pro Staffel"), w);
+    series_ = new QCheckBox(T("options.playback.series"), w);
     f->addRow(QString(), series_);
-    resume_ = new QCheckBox(QStringLiteral("Weiterschauen – Position in Filmen merken und „Fortsetzen?“ fragen"), w);
+    resume_ = new QCheckBox(T("options.playback.resume"), w);
     f->addRow(QString(), resume_);
     for (auto* s : {interval_, crossfade_}) connect(s, &QSpinBox::valueChanged, this, &OptionsDialog::commit);
     for (auto* c : {normalize_, series_, resume_}) connect(c, &QCheckBox::toggled, this, &OptionsDialog::commit);
@@ -269,52 +271,48 @@ QWidget* OptionsDialog::buildVideo() {
     QFormLayout* f;
     QWidget* w = page(this, f);
     policy_ = new QComboBox(w);
-    policy_->addItems({QStringLiteral("Automatisch (nur was der TV nicht kann)"), QStringLiteral("Immer umwandeln"),
-                       QStringLiteral("Nie umwandeln")});
-    f->addRow(QStringLiteral("Echtzeit-Encoding"), policy_);
+    policy_->addItems({T("options.video.policy_auto"), T("options.video.policy_always"),
+                       T("options.video.policy_never")});
+    f->addRow(T("options.video.realtime_encoding"), policy_);
     encoder_ = new QComboBox(w);
-    encoder_->addItem(QStringLiteral("Automatisch"), "auto");
-    encoder_->addItem(QStringLiteral("NVIDIA NVENC (Grafikkarte)"), "nvenc");
+    encoder_->addItem(T("options.video.encoder_auto"), "auto");
+    encoder_->addItem(T("options.video.encoder_nvenc"), "nvenc");
     encoder_->addItem(QStringLiteral("CPU (x264)"), "cpu");
-    encoder_->setToolTip(QStringLiteral("Automatisch: NVENC, wenn ≥ 1,5 GB Grafikspeicher frei sind (nicht für 3D), sonst die CPU.\n"
-                                        "Klappt NVENC nicht, wird automatisch auf die CPU zurückgeschaltet."));
-    f->addRow(QStringLiteral("Video-Encoder"), encoder_);
-    night_ = new QCheckBox(QStringLiteral("Nachtmodus – Dialoge lauter, Explosionen leiser"), w);
+    encoder_->setToolTip(T("options.video.encoder_tip"));
+    f->addRow(T("options.video.encoder"), encoder_);
+    night_ = new QCheckBox(T("options.video.night"), w);
     f->addRow(QString(), night_);
-    auto* subTitle = new QLabel(QStringLiteral("UNTERTITEL"), w);
+    auto* subTitle = new QLabel(T("options.video.subtitles_title"), w);
     subTitle->setObjectName(QStringLiteral("sectionTitle"));
     f->addRow(subTitle);
     subSize_ = new QComboBox(w);
-    subSize_->addItems({QStringLiteral("Klein"), QStringLiteral("Mittel"), QStringLiteral("Groß"), QStringLiteral("Sehr groß")});
-    f->addRow(QStringLiteral("Untertitel-Größe"), subSize_);
+    subSize_->addItems({T("options.video.sub_small"), T("options.video.sub_medium"), T("options.video.sub_large"), T("options.video.sub_xlarge")});
+    f->addRow(T("options.video.subtitle_size"), subSize_);
     subPos_ = new QComboBox(w);
-    subPos_->addItems({QStringLiteral("Unten"), QStringLiteral("Etwas höher"), QStringLiteral("Höher")});
-    f->addRow(QStringLiteral("Untertitel-Position"), subPos_);
-    f->addRow(QString(), hint(QStringLiteral("Größe und Position gelten für einfache Untertitel (SRT/VTT);\n"
-                                             "ASS-Untertitel behalten ihr eigenes Aussehen."), w, false));
-    subAuto_ = new QCheckBox(QStringLiteral("Untertitel-Dateien neben dem Film (Film.de.srt …) automatisch einschalten"), w);
+    subPos_->addItems({T("options.video.pos_bottom"), T("options.video.pos_higher"), T("options.video.pos_highest")});
+    f->addRow(T("options.video.subtitle_position"), subPos_);
+    f->addRow(QString(), hint(T("options.video.subtitle_hint"), w, false));
+    subAuto_ = new QCheckBox(T("options.video.sub_auto"), w);
     f->addRow(QString(), subAuto_);
     if (lgcast::pc_sound_mute_supported()) {  // Windows: the PC keeps playing unless muted (Linux: separate output)
-        auto* pcTitle = new QLabel(QStringLiteral("PC-TON"), w);
+        auto* pcTitle = new QLabel(T("options.video.pc_sound_title"), w);
         pcTitle->setObjectName(QStringLiteral("sectionTitle"));
         f->addRow(pcTitle);
-        pcMute_ = new QCheckBox(QStringLiteral("PC stumm schalten, solange der Fernseher den PC-Ton spielt"), w);
-        pcMute_->setToolTip(QStringLiteral("Der Fernseher bekommt trotzdem den vollen Ton. Danach ist der PC-Ton wieder an."));
+        pcMute_ = new QCheckBox(T("options.video.pc_mute"), w);
+        pcMute_->setToolTip(T("options.video.pc_mute_tip"));
         f->addRow(QString(), pcMute_);
         connect(pcMute_, &QCheckBox::toggled, this, &OptionsDialog::commit);
     }
-    auto* scrTitle = new QLabel(QStringLiteral("BILDSCHIRM SPIEGELN"), w);
+    auto* scrTitle = new QLabel(T("options.video.mirror_title"), w);
     scrTitle->setObjectName(QStringLiteral("sectionTitle"));
     f->addRow(scrTitle);
     screenAudio_ = new QComboBox(w);
-    screenAudio_->addItems({QStringLiteral("mit Ton (PC-Ton kommt aus dem Fernseher)"), QStringLiteral("ohne Ton (Ton bleibt am PC)")});
-    f->addRow(QStringLiteral("Ton"), screenAudio_);
+    screenAudio_->addItems({T("options.video.audio_with"), T("options.video.audio_without")});
+    f->addRow(T("options.video.audio"), screenAudio_);
     mirrorMode_ = new QComboBox(w);
-    mirrorMode_->addItems({QStringLiteral("Automatisch: Miracast, sonst DLNA"), QStringLiteral("Immer Miracast"), QStringLiteral("Immer DLNA")});
-    f->addRow(QStringLiteral("Weg"), mirrorMode_);
-    f->addRow(QString(), hint(QStringLiteral("Miracast (Wi-Fi Direct, braucht eine WLAN-Karte): ca. 1–1,5 s Verzögerung; der Fernseher fragt\n"
-                                             "beim Verbinden evtl. nach – bitte bestätigen. DLNA (geht immer, auch per Kabel): ca. 7 s.\n"
-                                             "Beim ersten Mal fragt der Desktop, welcher Bildschirm geteilt wird; die Freigabe wird gemerkt."), w, false));
+    mirrorMode_->addItems({T("options.video.mirror_auto"), T("options.video.mirror_miracast"), T("options.video.mirror_dlna")});
+    f->addRow(T("options.video.mirror_mode"), mirrorMode_);
+    f->addRow(QString(), hint(T("options.video.mirror_hint"), w, false));
     for (auto* c : {policy_, encoder_, subSize_, subPos_, screenAudio_, mirrorMode_}) connect(c, &QComboBox::currentIndexChanged, this, &OptionsDialog::commit);
     for (auto* c : {night_, subAuto_}) connect(c, &QCheckBox::toggled, this, &OptionsDialog::commit);
     return w;
@@ -324,13 +322,12 @@ QWidget* OptionsDialog::buildVideo() {
 
 QWidget* OptionsDialog::buildViz() {
     QFormLayout* f;
-    QWidget* w = page(this, f, QStringLiteral("Musik kann als Video mit animierter Visualisierung auf den Fernseher gehen "
-                                              "(Effekte, Farben, Auflösung, 3D, Titel, Cover, Karaoke)."));
-    vizEnabled_ = new QCheckBox(QStringLiteral("Musik mit Visualisierung abspielen"), w);
+    QWidget* w = page(this, f, T("options.viz.intro"));
+    vizEnabled_ = new QCheckBox(T("options.viz.enabled"), w);
     f->addRow(QString(), vizEnabled_);
     vizSummary_ = new QLabel(w);
-    f->addRow(QStringLiteral("Aktuell"), vizSummary_);
-    auto* open = new QPushButton(QStringLiteral("✦  Effekte && Grafik einstellen …"), w);
+    f->addRow(T("options.viz.current"), vizSummary_);
+    auto* open = new QPushButton(T("options.viz.open_settings"), w);
     f->addRow(QString(), open);
     connect(open, &QPushButton::clicked, this, &OptionsDialog::openVizSettings);
     connect(vizEnabled_, &QCheckBox::toggled, this, [this](bool on) {
@@ -340,21 +337,15 @@ QWidget* OptionsDialog::buildViz() {
         emit vizConfigChanged();
     });
     // live sources: look-ahead vs. delay
-    auto* lookTitle = new QLabel(QStringLiteral("VORAUSSCHAU BEI LIVE-QUELLEN"), w);
+    auto* lookTitle = new QLabel(T("options.viz.lookahead_title"), w);
     lookTitle->setObjectName(QStringLiteral("sectionTitle"));
     f->addRow(lookTitle);
-    f->addRow(QString(), hint(QStringLiteral(
-        "Bei Dateien kennt LG Cast das ganze Lied vorab: ruhige Teile, Spannungsaufbau und Drops werden genau getroffen.\n"
-        "Bei Radio, PC-Ton und Handy kommt die Musik erst beim Abspielen an – LG Cast kann nur so weit\n"
-        "vorausschauen, wie es den Ton zurückhält. Mehr Vorausschau = Aufbau und Drops werden besser erkannt\n"
-        "und sichtbar vorbereitet, aber Bild und Ton kommen um genau so viel später am Fernseher an.\n"
-        "Beim Radio stört das nicht; bei PC-Ton und Handy reagieren Pause und Titelwechsel entsprechend später.\n"
-        "0 s = so wenig wie möglich (intern ca. 0,6 s – sonst träfe nichts mehr den Beat)."), w, false));
+    f->addRow(QString(), hint(T("options.viz.lookahead_hint"), w, false));
     auto addLook = [&](const QString& label, int VizConfig::*field, const QString& tip) {
         auto* sb = new QSpinBox(w);
         sb->setRange(0, 30);
         sb->setSuffix(QStringLiteral(" s"));
-        sb->setSpecialValueText(QStringLiteral("0 s (minimal)"));
+        sb->setSpecialValueText(T("options.viz.lookahead_min"));
         sb->setToolTip(tip);
         sb->setValue(VizConfig::load().*field);
         f->addRow(label, sb);
@@ -365,12 +356,30 @@ QWidget* OptionsDialog::buildViz() {
             emit vizConfigChanged();
         });
     };
-    addLook(QStringLiteral("Internetradio"), &VizConfig::lookRadio,
-            QStringLiteral("Standard 10 s – beim Radio merkt man die Verzögerung nur beim Senderwechsel"));
-    addLook(QStringLiteral("PC-Ton"), &VizConfig::lookPc,
-            QStringLiteral("Standard 3 s – mehr: Bild am PC und Ton am Fernseher laufen weiter auseinander"));
-    addLook(QStringLiteral("Handy (Bluetooth)"), &VizConfig::lookPhone,
-            QStringLiteral("Standard 3 s – mehr: Pause und Titelwechsel am Handy wirken später"));
+    addLook(T("options.viz.look_radio"), &VizConfig::lookRadio,
+            T("options.viz.look_radio_tip"));
+    addLook(T("options.viz.look_pc"), &VizConfig::lookPc,
+            T("options.viz.look_pc_tip"));
+    addLook(T("options.viz.look_phone"), &VizConfig::lookPhone,
+            T("options.viz.look_phone_tip"));
+    // soft start: lower quality during the first seconds of a stream
+    auto* rampTitle = new QLabel(T("options.viz.ramp_title"), w);
+    rampTitle->setObjectName(QStringLiteral("sectionTitle"));
+    f->addRow(rampTitle);
+    f->addRow(QString(), hint(T("options.viz.ramp_hint"), w, false));
+    auto* ramp = new QSpinBox(w);
+    ramp->setRange(0, 60);
+    ramp->setSuffix(QStringLiteral(" s"));
+    ramp->setSpecialValueText(T("options.viz.ramp_off"));
+    ramp->setToolTip(T("options.viz.ramp_tip"));
+    ramp->setValue(VizConfig::load().rampSeconds);
+    f->addRow(T("options.viz.ramp"), ramp);
+    connect(ramp, &QSpinBox::valueChanged, this, [this](int v) {
+        VizConfig c = VizConfig::load();
+        c.rampSeconds = v;
+        c.save();
+        emit vizConfigChanged();
+    });
     return w;
 }
 
@@ -378,17 +387,15 @@ QWidget* OptionsDialog::buildViz() {
 
 QWidget* OptionsDialog::buildNetwork() {
     QFormLayout* f;
-    QWidget* w = page(this, f, QStringLiteral("LG Cast stellt die Medien über einen kleinen HTTP-Server bereit, den der "
-                                              "Fernseher abruft."));
+    QWidget* w = page(this, f, T("options.network.intro"));
     port_ = new QSpinBox(w);
     port_->setRange(1024, 65535);
-    f->addRow(QStringLiteral("HTTP-Port"), port_);
+    f->addRow(T("options.network.http_port"), port_);
     netInfo_ = hint(QString(), w, false);
     netInfo_->setTextInteractionFlags(Qt::TextSelectableByMouse);
     f->addRow(QString(), netInfo_);
     auto update = [this] {
-        netInfo_->setText(QStringLiteral("Wird nach einem Neustart von LG Cast wirksam.\n"
-                                         "Bei aktiver Firewall muss der Port freigegeben sein, z. B.:  sudo ufw allow %1/tcp")
+        netInfo_->setText(T("options.network.port_hint")
                               .arg(port_->value()));
     };
     connect(port_, &QSpinBox::valueChanged, this, [this, update] {
@@ -397,20 +404,20 @@ QWidget* OptionsDialog::buildNetwork() {
         commit();
     });
     update();
-    auto* phoneTitle = new QLabel(QStringLiteral("HANDY-FERNBEDIENUNG"), w);
+    auto* phoneTitle = new QLabel(T("options.network.phone_remote_title"), w);
     phoneTitle->setObjectName(QStringLiteral("sectionTitle"));
     f->addRow(phoneTitle);
-    phone_ = new QCheckBox(QStringLiteral("Fernbedienung im Browser des Handys (Heimnetz, mit PIN)"), w);
+    phone_ = new QCheckBox(T("options.network.phone_remote"), w);
     f->addRow(QString(), phone_);
     phoneInfo_ = new QLabel(w);
     phoneInfo_->setTextInteractionFlags(Qt::TextSelectableByMouse);
     phoneInfo_->setTextFormat(Qt::RichText);
-    f->addRow(QStringLiteral("Adresse"), phoneInfo_);
+    f->addRow(T("options.network.address"), phoneInfo_);
     phoneQr_ = new QLabel(w);
-    phoneQr_->setToolTip(QStringLiteral("Mit der Handy-Kamera scannen: öffnet die Fernbedienung und meldet gleich mit der PIN an"));
-    f->addRow(QStringLiteral("QR-Code"), phoneQr_);
-    auto* newPin = new QPushButton(QStringLiteral("Neue PIN"), w);
-    newPin->setToolTip(QStringLiteral("Bisher verbundene Handys müssen die neue PIN eingeben"));
+    phoneQr_->setToolTip(T("options.network.qr_tip"));
+    f->addRow(T("options.network.qr_code"), phoneQr_);
+    auto* newPin = new QPushButton(T("options.network.new_pin"), w);
+    newPin->setToolTip(T("options.network.new_pin_tip"));
     f->addRow(QString(), newPin);
     connect(newPin, &QPushButton::clicked, this, [this] {
         PhoneRemote::newPin();
@@ -420,31 +427,29 @@ QWidget* OptionsDialog::buildNetwork() {
         updatePhoneInfo();
         commit();
     });
-    auto* btTitle = new QLabel(QStringLiteral("HANDY-TON (BLUETOOTH)"), w);
+    auto* btTitle = new QLabel(T("options.network.phone_audio_title"), w);
     btTitle->setObjectName(QStringLiteral("sectionTitle"));
     f->addRow(btTitle);
-    phoneAudio_ = new QCheckBox(QStringLiteral("Handy-Ton empfangen – der PC wird zum Bluetooth-Lautsprecher"), w);
-    phoneAudio_->setToolTip(QStringLiteral("Was das Handy über Bluetooth abspielt, geht an den Fernseher (mit Visualisierung);\n"
-                                           "Handy und PC bleiben dabei stumm. Verzögerung wie beim PC-Ton (einige Sekunden)."));
+    phoneAudio_ = new QCheckBox(T("options.network.phone_audio"), w);
+    phoneAudio_->setToolTip(T("options.network.phone_audio_tip"));
     f->addRow(QString(), phoneAudio_);
-    phoneAutoTv_ = new QCheckBox(QStringLiteral("Automatisch auf den Fernseher, sobald das Handy spielt"), w);
+    phoneAutoTv_ = new QCheckBox(T("options.network.phone_auto_tv"), w);
     f->addRow(QString(), phoneAutoTv_);
-    auto* pairBtn = new QPushButton(QStringLiteral("Handy koppeln … (3 Minuten sichtbar)"), w);
+    auto* pairBtn = new QPushButton(T("options.network.pair_phone"), w);
     f->addRow(QString(), pairBtn);
     phonePaired_ = hint(QString(), w, false);
-    f->addRow(QStringLiteral("Gekoppelt"), phonePaired_);
+    f->addRow(T("options.network.paired"), phonePaired_);
     connect(pairBtn, &QPushButton::clicked, this, &OptionsDialog::pairPhone);
     connect(phoneAudio_, &QCheckBox::toggled, this, &OptionsDialog::commit);
     connect(phoneAutoTv_, &QCheckBox::toggled, this, &OptionsDialog::commit);
-    f->addRow(QStringLiteral("Online-Dienste"),
-              hint(QStringLiteral("Internetradio: Senderverzeichnis radio-browser.info\n"
-                                  "Songtexte: lrclib.net (abschaltbar bei den Visualisierungen)"), w, false));
+    f->addRow(T("options.network.online_services"),
+              hint(T("options.network.online_services_hint"), w, false));
     return w;
 }
 
 void OptionsDialog::updatePhoneInfo() {
     if (!phone_->isChecked()) {
-        phoneInfo_->setText(QStringLiteral("<span style='opacity:.6'>ausgeschaltet</span>"));
+        phoneInfo_->setText(QStringLiteral("<span style='opacity:.6'>%1</span>").arg(T("options.network.phone_off")));
         phoneQr_->clear();
         phoneQr_->setVisible(false);
         return;
@@ -457,9 +462,7 @@ void OptionsDialog::updatePhoneInfo() {
     QStringList links;
     for (const QString& u : PhoneRemote::urls(port_->value())) links << QStringLiteral("<b style='font-size:13pt'>%1</b>").arg(u);
     phoneInfo_->setText(links.join(QStringLiteral("<br>")) +
-                        QStringLiteral("<br>PIN: <b style='font-size:15pt; letter-spacing:3px'>%1</b>"
-                                       "<br><span style='opacity:.7'>QR-Code mit der Handy-Kamera scannen (verbindet gleich mit PIN) oder die Adresse im Handy-Browser öffnen – "
-                                       "„Zum Startbildschirm hinzufügen“ macht eine App daraus.</span>")
+                        T("options.network.phone_info")
                             .arg(PhoneRemote::pin()));
 }
 
@@ -470,10 +473,9 @@ QWidget* OptionsDialog::buildDevices() {
     auto* v = new QVBoxLayout(w);
     v->setContentsMargins(18, 16, 18, 16);
     v->setSpacing(10);
-    v->addWidget(hint(QStringLiteral("Fernseher und andere DLNA-Geräte im Heimnetz. LG Cast merkt sich pro Gerät, was es "
-                                     "gelernt hat (z. B. dass es keine Auflösung über 1080p annimmt)."), w));
+    v->addWidget(hint(T("options.devices.intro"), w));
     devices_ = new QTreeWidget(w);
-    devices_->setHeaderLabels({QStringLiteral("Gerät"), QStringLiteral("Adresse"), QStringLiteral("Steuerung"), QStringLiteral("Gelernt")});
+    devices_->setHeaderLabels({T("options.devices.col_device"), T("options.network.address"), T("options.devices.col_control"), T("options.devices.col_learned")});
     devices_->setRootIsDecorated(false);
     devices_->setAlternatingRowColors(true);
     devices_->setColumnWidth(0, 250);
@@ -487,31 +489,30 @@ QWidget* OptionsDialog::buildDevices() {
         const QString name = it ? it->data(0, Qt::UserRole + 1).toString() : QString();
         const QString f = name.isEmpty() ? QString() : QSettings().value(QStringLiteral("devices/%1/formats").arg(name)).toString();
         devFormats_->setText(name.isEmpty() ? QString()
-                             : QStringLiteral("Formate laut %1:  %2\nDiese spielt der Fernseher direkt; alles andere wandelt LG Cast live um.")
-                                   .arg(name, f.isEmpty() ? QStringLiteral("noch nicht abgefragt") : f));
+                             : T("options.devices.formats")
+                                   .arg(name, f.isEmpty() ? T("options.devices.formats_unknown") : f));
     });
     auto* row = new QHBoxLayout;
-    auto* scan = new QPushButton(QStringLiteral("Neu suchen"), w);
-    scan->setToolTip(QStringLiteral("Sucht Fernseher und Fire TV Sticks – und erkennt, an welchem Fernseher jeder Stick steckt"));
-    auto* ftvCheck = new QPushButton(QStringLiteral("Fire TV prüfen"), w);
-    ftvCheck->setToolTip(QStringLiteral("Nur die Fire TV Sticks neu prüfen: am Bild erkennen, an welchem Fernseher sie stecken"));
-    auto* use = new QPushButton(QStringLiteral("Verwenden"), w);
-    auto* ftvSetup = new QPushButton(QStringLiteral("Fire TV einrichten …"), w);
-    ftvSetup->setToolTip(QStringLiteral("Anleitung Schritt für Schritt: ADB-Debugging am Stick, PC zulassen, SIMPLINK"));
+    auto* scan = new QPushButton(T("options.devices.scan"), w);
+    scan->setToolTip(T("options.devices.scan_tip"));
+    auto* ftvCheck = new QPushButton(T("options.devices.ftv_check"), w);
+    ftvCheck->setToolTip(T("options.devices.ftv_check_tip"));
+    auto* use = new QPushButton(T("options.devices.use"), w);
+    auto* ftvSetup = new QPushButton(T("options.devices.ftv_setup"), w);
+    ftvSetup->setToolTip(T("options.devices.ftv_setup_tip"));
     connect(ftvSetup, &QPushButton::clicked, this, &OptionsDialog::fireTvSetup);
-    auto* assign = new QPushButton(QStringLiteral("Stick zuordnen …"), w);
-    assign->setToolTip(QStringLiteral("Von Hand festlegen, an welchem Fernseher der gewählte Fire TV Stick steckt – geht auch ohne ADB-Debugging"));
+    auto* assign = new QPushButton(T("options.devices.assign"), w);
+    assign->setToolTip(T("options.devices.assign_tip"));
     assign->setVisible(false);
-    auto* pair = new QPushButton(QStringLiteral("Koppeln …"), w);
-    pair->setToolTip(QStringLiteral("Einmalig nötig für Ausschalten & Co.: der Fernseher zeigt einen Code, den man hier eingibt"));
-    auto* unpair = new QPushButton(QStringLiteral("Kopplung aufheben"), w);
-    auto* addIp = new QPushButton(QStringLiteral("IP-Gerät hinzufügen …"), w);
-    addIp->setToolTip(QStringLiteral("Fernseher über seine IP-Adresse oder seinen Namen eintragen – wenn die Suche ihn nicht findet "
-                                     "(anderes Subnetz, VPN, Firmen- oder Gästenetz)"));
-    auto* removeIp = new QPushButton(QStringLiteral("IP-Eintrag entfernen"), w);
+    auto* pair = new QPushButton(T("options.devices.pair"), w);
+    pair->setToolTip(T("options.devices.pair_tip"));
+    auto* unpair = new QPushButton(T("options.devices.unpair"), w);
+    auto* addIp = new QPushButton(T("options.devices.add_ip"), w);
+    addIp->setToolTip(T("options.devices.add_ip_tip"));
+    auto* removeIp = new QPushButton(T("options.devices.remove_ip"), w);
     removeIp->setVisible(false);
-    auto* forget = new QPushButton(QStringLiteral("Gelerntes vergessen"), w);
-    forget->setToolTip(QStringLiteral("z. B. nach einem Firmware-Update oder wenn ein anderer Fernseher denselben Namen hat"));
+    auto* forget = new QPushButton(T("options.devices.forget"), w);
+    forget->setToolTip(T("options.devices.forget_tip"));
     row->addWidget(scan);
     row->addWidget(addIp);
     row->addWidget(removeIp);
@@ -527,13 +528,12 @@ QWidget* OptionsDialog::buildDevices() {
     connect(scan, &QPushButton::clicked, this, &OptionsDialog::rediscover);
     connect(addIp, &QPushButton::clicked, this, [this] {
         bool ok = false;
-        const QString a = QInputDialog::getText(this, QStringLiteral("IP-Gerät hinzufügen"),
-                                                QStringLiteral("IP-Adresse oder Name des Fernsehers, z. B. 10.20.3.41 oder tv-konferenz.firma.local\n"
-                                                               "(steht meist im Netzwerk-Menü des Fernsehers):"),
+        const QString a = QInputDialog::getText(this, T("options.devices.add_ip_title"),
+                                                T("options.devices.add_ip_prompt"),
                                                 QLineEdit::Normal, {}, &ok).trimmed();
         if (!ok || a.isEmpty()) return;
         addPending_ = true;
-        devFormats_->setText(QStringLiteral("Frage %1 direkt an …").arg(a));
+        devFormats_->setText(T("options.devices.asking").arg(a));
         emit addManualDevice(a);
     });
     connect(devices_, &QTreeWidget::currentItemChanged, this, [removeIp](QTreeWidgetItem* it) {
@@ -568,14 +568,14 @@ QWidget* OptionsDialog::buildDevices() {
                 emit fireTvAssigned();
             });
         };
-        add(QStringLiteral("Automatisch (am Bild erkennen, braucht ADB)"), QString());
+        add(T("options.devices.assign_auto"), QString());
         m.addSeparator();
         QSettings s;
         s.beginGroup(QStringLiteral("devices"));
-        for (const QString& n : s.childGroups()) add(QStringLiteral("an ") + n, n);
+        for (const QString& n : s.childGroups()) add(T("options.devices.assign_to").arg(n), n);
         s.endGroup();
         m.addSeparator();
-        add(QStringLiteral("an einem Fernseher ohne Netzwerk"), QStringLiteral("-"));
+        add(T("options.devices.assign_no_network"), QStringLiteral("-"));
         m.exec(assign->mapToGlobal(QPoint(0, assign->height())));
     };
     connect(assign, &QPushButton::clicked, this, assignMenu);
@@ -583,7 +583,7 @@ QWidget* OptionsDialog::buildDevices() {
         if (!it->data(0, Qt::UserRole + 2).toString().isEmpty()) assignMenu();
     });
     connect(ftvCheck, &QPushButton::clicked, this, [this] {
-        devFormats_->setText(QStringLiteral("Prüfe Fire TV Sticks … (vergleicht die Bilder von Stick und Fernseher, ca. 10–20 s)"));
+        devFormats_->setText(T("options.devices.ftv_checking"));
         emit checkFireTv();
     });
     auto selected = [this](QString& name, QString& ip) {
@@ -597,8 +597,8 @@ QWidget* OptionsDialog::buildDevices() {
         QString name, ip;
         if (!selected(name, ip)) return;
         if (QSettings().value(QStringLiteral("devices/%1/kind").arg(name)).toString() != QLatin1String("LG NetCast")) {
-            QMessageBox::information(this, QStringLiteral("Koppeln"),
-                                     QStringLiteral("Für dieses Gerät ist das Koppeln (noch) nicht umgesetzt oder nicht nötig."));
+            QMessageBox::information(this, T("options.devices.pair_title"),
+                                     T("options.devices.pair_unsupported"));
             return;
         }
         emit pairDevice(name, ip);
@@ -629,7 +629,9 @@ QWidget* OptionsDialog::buildDevices() {
 void OptionsDialog::deviceMessage(const QString& text, bool error) {
     if (!addPending_) return;
     devFormats_->setText(text);
-    if (error || text.contains(QStringLiteral("hinzugefügt"))) addPending_ = false;
+    // "… (ip) added – …" from the controller: the fixed part of that message after its last placeholder
+    static const QString addedTail = T("controller.msg.ip_added").section(QStringLiteral("%2"), 1).trimmed();
+    if (error || (!addedTail.isEmpty() && text.contains(addedTail))) addPending_ = false;
 }
 
 void OptionsDialog::setDevices(const QStringList& names, const QStringList& locations, const QString& current) {
@@ -650,7 +652,7 @@ void OptionsDialog::refreshDevices() {
         if (!names.contains(n)) { names << n; locs << QString(); }
     s.endGroup();
     if (names.isEmpty() && FireTvClient::knownSticks().isEmpty()) {
-        auto* it = new QTreeWidgetItem({QStringLiteral("Keine Geräte gefunden – Fernseher an? „Neu suchen“"), QString(), QString(), QString()});
+        auto* it = new QTreeWidgetItem({T("options.devices.none_found"), QString(), QString(), QString()});
         it->setFlags(Qt::NoItemFlags);
         devices_->addTopLevelItem(it);
     }
@@ -658,20 +660,20 @@ void OptionsDialog::refreshDevices() {
         const QString loc = locs.value(i), name = names[i];
         QStringList learned;
         if (int h = s.value(QStringLiteral("tvlimits/%1/maxVizHeight").arg(name), 0).toInt())
-            learned << QStringLiteral("Visualisierung max. %1p").arg(h);
+            learned << T("options.devices.learned_max_viz").arg(h);
         const QString kind = s.value(QStringLiteral("devices/%1/kind").arg(name)).toString();
         const bool hasMac = !s.value(QStringLiteral("devices/%1/mac").arg(name)).toString().isEmpty();
         QString control = kind.isEmpty() ? QStringLiteral("–") : kind;
         if (kind == QLatin1String("LG NetCast"))
-            control += s.value(QStringLiteral("devices/%1/code").arg(name)).toString().isEmpty() ? QStringLiteral(" · nicht gekoppelt")
-                                                                                              : QStringLiteral(" · gekoppelt");
+            control += s.value(QStringLiteral("devices/%1/code").arg(name)).toString().isEmpty() ? QStringLiteral(" · ") + T("options.devices.not_paired")
+                                                                                              : QStringLiteral(" · ") + T("options.devices.paired");
         else if (kind == QLatin1String("LG webOS") || kind == QLatin1String("Samsung"))
-            control += QStringLiteral(" · noch nicht unterstützt");
+            control += QStringLiteral(" · ") + T("options.devices.unsupported");
         if (hasMac) control += QStringLiteral(" · WoL");
-        if (!s.value(QStringLiteral("devices/%1/address").arg(name)).toString().isEmpty()) control += QStringLiteral(" · per IP");
+        if (!s.value(QStringLiteral("devices/%1/address").arg(name)).toString().isEmpty()) control += QStringLiteral(" · ") + T("options.devices.by_ip");
         const QString ip = loc.isEmpty() ? s.value(QStringLiteral("devices/%1/ip").arg(name)).toString() : QUrl(loc).host();
         auto* it = new QTreeWidgetItem({(loc.isEmpty() ? QStringLiteral("○ ") : loc == devCurrent_ ? QStringLiteral("● ") : QStringLiteral("   ")) + name,
-                                        ip + (loc.isEmpty() ? QStringLiteral(" (aus)") : QString()), control,
+                                        (loc.isEmpty() ? T("options.devices.ip_off").arg(ip) : ip), control,
                                         learned.isEmpty() ? QStringLiteral("–") : learned.join(", ")});
         it->setData(0, Qt::UserRole, loc);
         it->setData(0, Qt::UserRole + 1, name);
@@ -695,9 +697,9 @@ void OptionsDialog::refreshDevices() {
         QStringList extra;
         if (s.value(QStringLiteral("firetv/%1/maxH").arg(ip)).toInt() >= 2160) extra << QStringLiteral("4K");
         if (const QString c = FireTvClient::cecText(ip); !c.isEmpty()) extra << c;
-        const QString how = !FireTvClient::manualTv(ip).isEmpty() ? QStringLiteral("von Hand") : byCec ? QStringLiteral("per CEC vermutet") : QStringLiteral("am Bild erkannt");
+        const QString how = !FireTvClient::manualTv(ip).isEmpty() ? T("options.devices.by_hand") : byCec ? T("options.devices.by_cec") : T("options.devices.by_picture");
         auto* it = new QTreeWidgetItem({QStringLiteral("└ 📺 ") + name, ip, QStringLiteral("Fire TV · ADB"),
-                                        parent ? QStringLiteral("steckt hier (%1)").arg(how) + (extra.isEmpty() ? QString() : " · " + extra.join(" · "))
+                                        parent ? T("options.devices.plugged_here").arg(how) + (extra.isEmpty() ? QString() : " · " + extra.join(" · "))
                                                : FireTvClient::linkText(ip)});
         it->setToolTip(3, FireTvClient::linkText(ip));
         it->setData(0, Qt::UserRole + 2, ip);  // marks a stick row
@@ -718,8 +720,7 @@ QWidget* OptionsDialog::buildCache() {
     auto* v = new QVBoxLayout(w);
     v->setContentsMargins(18, 16, 18, 16);
     v->setSpacing(10);
-    auto* where = hint(QStringLiteral("Zwischenspeicher in %1 – alles davon kann gefahrlos gelöscht werden und wird bei Bedarf "
-                                      "neu erzeugt.").arg(QString::fromStdString(lgcast::cache_dir())), w);
+    auto* where = hint(T("options.cache.where").arg(QString::fromStdString(lgcast::cache_dir())), w);
     where->setTextInteractionFlags(Qt::TextSelectableByMouse);
     v->addWidget(where);
     auto* scroll = new QScrollArea(w);
@@ -733,16 +734,16 @@ QWidget* OptionsDialog::buildCache() {
     scroll->setWidget(cacheBox_);
     v->addWidget(scroll, 1);
     auto* row = new QHBoxLayout;
-    auto* reload = new QPushButton(QStringLiteral("Aktualisieren"), w);
-    auto* all = new QPushButton(QStringLiteral("Gesamten Cache leeren"), w);
+    auto* reload = new QPushButton(T("options.cache.reload"), w);
+    auto* all = new QPushButton(T("options.cache.clear_all"), w);
     row->addWidget(reload);
     row->addStretch();
     row->addWidget(all);
     v->addLayout(row);
     connect(reload, &QPushButton::clicked, this, &OptionsDialog::refreshCache);
     connect(all, &QPushButton::clicked, this, [this] {
-        if (QMessageBox::question(this, QStringLiteral("Cache leeren"),
-                                  QStringLiteral("Alle Zwischenspeicher-Dateien löschen?\n(Gemerkte Positionen und Einstellungen bleiben.)")) !=
+        if (QMessageBox::question(this, T("options.cache.clear_title"),
+                                  T("options.cache.clear_question")) !=
             QMessageBox::Yes)
             return;
         for (const auto& g : cacheGroups())
@@ -763,7 +764,7 @@ void OptionsDialog::refreshCache() {
         t->setWordWrap(true);
         auto* a = new QLabel(amount, cacheBox_);
         a->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
-        auto* b = new QPushButton(QStringLiteral("Leeren"), cacheBox_);
+        auto* b = new QPushButton(T("options.cache.clear"), cacheBox_);
         connect(b, &QPushButton::clicked, this, [this, clear] {
             clear();
             refreshCache();
@@ -780,17 +781,17 @@ void OptionsDialog::refreshCache() {
             QFileInfo fi(f);
             if (!fi.isSymLink()) sum += fi.size();  // links to films: only the link goes
         }
-        addRow(g.title, g.desc,
-               QStringLiteral("%1 · %2").arg(humanSize(sum), files.size() == 1 ? QStringLiteral("1 Datei") : QStringLiteral("%1 Dateien").arg(files.size())),
+        addRow(T(g.title), T(g.desc),
+               QStringLiteral("%1 · %2").arg(humanSize(sum), files.size() == 1 ? T("options.cache.one_file") : T("options.cache.files").arg(files.size())),
                [g] {
             for (const QString& f : groupFiles(g)) QFile::remove(f);
         });
     }
     // remembered data in the settings
-    addRow(QStringLiteral("Weiterschauen-Positionen"), QStringLiteral("gemerkte Stellen in Filmen"),
-           [] { int n = settingsCount(QStringLiteral("resume")); return n == 1 ? QStringLiteral("1 Film") : QStringLiteral("%1 Filme").arg(n); }(), [] { QSettings().remove(QStringLiteral("resume")); });
-    addRow(QStringLiteral("Ton/Untertitel pro Staffel"), QStringLiteral("Spurwahl des Serienmodus"),
-           [] { int n = settingsCount(QStringLiteral("season")); return n == 1 ? QStringLiteral("1 Staffel") : QStringLiteral("%1 Staffeln").arg(n); }(), [] { QSettings().remove(QStringLiteral("season")); });
+    addRow(T("options.cache.resume"), T("options.cache.resume_desc"),
+           [] { int n = settingsCount(QStringLiteral("resume")); return n == 1 ? T("options.cache.one_film") : T("options.cache.films").arg(n); }(), [] { QSettings().remove(QStringLiteral("resume")); });
+    addRow(T("options.cache.season"), T("options.cache.season_desc"),
+           [] { int n = settingsCount(QStringLiteral("season")); return n == 1 ? T("options.cache.one_season") : T("options.cache.seasons").arg(n); }(), [] { QSettings().remove(QStringLiteral("season")); });
     cacheGrid_->setColumnStretch(0, 1);
     cacheGrid_->setRowStretch(r, 1);
 }
@@ -805,8 +806,7 @@ QWidget* OptionsDialog::buildAbout() {
     auto* title = new QLabel(appinfo::name(), w);
     title->setStyleSheet(QStringLiteral("font-size: 26px; font-weight: 800;"));  // the app style sheet would override setFont
     v->addWidget(title);
-    auto* sub = new QLabel(QStringLiteral("Fotos, Videos, Musik als Visualisierung, Internetradio, Bildschirm und PC-Ton auf den Fernseher – "
-                                          "über DLNA/UPnP, für Linux und Windows"), w);
+    auto* sub = new QLabel(T("options.about.subtitle"), w);
     sub->setObjectName(QStringLiteral("dim"));
     sub->setWordWrap(true);
     v->addWidget(sub);
@@ -825,50 +825,50 @@ QWidget* OptionsDialog::buildAbout() {
         l->setWordWrap(true);
         return l;
     };
-    f->addRow(QStringLiteral("Version"), new QLabel(appinfo::version() + QStringLiteral("  (Qt %1, Plugin-Schnittstelle %2)")
+    f->addRow(T("options.about.version"), new QLabel(T("options.about.version_detail").arg(appinfo::version())
                                                                               .arg(QString::fromLatin1(qVersion()))
                                                                               .arg(LGCAST_PLUGIN_API), w));
-    f->addRow(QStringLiteral("Autor"), new QLabel(QStringLiteral("© 2026 ") + appinfo::author(), w));
+    f->addRow(T("options.about.author"), new QLabel(QStringLiteral("© 2026 ") + appinfo::author(), w));
     if (!appinfo::website().isEmpty())
-        f->addRow(QStringLiteral("Webseite"), link(QStringLiteral("<a href='%1'>%1</a>").arg(appinfo::website())));
-    f->addRow(QStringLiteral("Lizenz"), link(QStringLiteral("Apache License 2.0 – frei nutzbar, veränderbar und weitergebbar, ohne Gewähr; "
-                                                            "Urheber- und NOTICE-Vermerk müssen in jeder Kopie und Abwandlung erhalten bleiben")));
+        f->addRow(T("options.about.website"), link(QStringLiteral("<a href='%1'>%1</a>").arg(appinfo::website())));
+    f->addRow(T("options.about.license"), link(T("options.about.license_summary")));
+    // FFmpeg: separate program, not shipped – status and set-up
+    {
+        auto* row = new QHBoxLayout;
+        auto* st = new QLabel(w);
+        auto refresh = [st] {
+            std::string out;
+            const bool ok = ffmpegsetup::available() && lgcast::run_capture({"ffmpeg", "-version"}, out) == 0;
+            const QString ver = ok ? QString::fromStdString(out.substr(0, out.find('\n'))).section(' ', 2, 2) : QString();
+            st->setText(ok ? T("options.about.ffmpeg_found").arg(ver) : QStringLiteral("<span style='color:#ff6b6b'>%1</span>").arg(T("options.about.ffmpeg_missing")));
+        };
+        refresh();
+        row->addWidget(st);
+        auto* setup = new QPushButton(T("options.about.setup"), w);
+        connect(setup, &QPushButton::clicked, this, [this, refresh] { ffmpegsetup::runSetup(this); refresh(); });
+        row->addWidget(setup);
+        row->addStretch();
+        f->addRow(QStringLiteral("FFmpeg"), row);
+    }
     v->addLayout(f);
 
-    auto* third = new QLabel(QStringLiteral("VERWENDETE FREMDSOFTWARE"), w);
+    auto* third = new QLabel(T("options.about.third_party_title"), w);
     third->setObjectName(QStringLiteral("sectionTitle"));
     v->addWidget(third);
-    auto* t = link(QStringLiteral(
-        "<table cellspacing='0' cellpadding='3'>"
-        "<tr><td><b><a href='https://www.qt.io'>Qt 6</a></b></td><td>LGPL v3 – Oberfläche, dynamisch eingebunden und austauschbar (Windows: Qt-DLLs liegen bei, Lizenztexte im Ordner <i>licenses</i>)</td></tr>"
-        "<tr><td><b><a href='https://ffmpeg.org'>FFmpeg</a></b></td><td>LGPL/GPL – eigenständiges Programm, das aufgerufen und nicht eingebunden "
-        "wird. Linux: Systempaket; das Windows-Paket legt ffmpeg.exe bei (Lizenztext im Ordner <i>licenses</i>)</td></tr>"
-        "<tr><td><b><a href='https://developer.android.com/tools/releases/platform-tools'>adb</a></b></td><td>Apache 2.0 – nur für Fire TV, "
-        "eigenständiges Programm (Windows-Paket legt es bei)</td></tr>"
-        "<tr><td><b><a href='https://pipewire.org'>PipeWire</a></b></td><td>MIT – Bildschirm und Ton aufnehmen (Linux)</td></tr>"
-        "<tr><td><b><a href='https://fukuchi.org/works/qrencode/'>libqrencode</a></b></td><td>LGPL 2.1 – QR-Code der Handy-Fernbedienung, "
-        "optional, wird nur geladen, wenn vorhanden</td></tr>"
-        "</table>"));
+    auto* t = link(T("options.about.third_party"));
     v->addWidget(t);
-    auto* note = new QLabel(QStringLiteral(
-        "Plugins haben ihre eigenen Lizenzen (siehe Tab Plugins). Genannte Marken wie LG, Panasonic oder Fire TV gehören ihren "
-        "Inhabern; dies ist kein Produkt dieser Hersteller."), w);
+    auto* note = new QLabel(T("options.about.trademarks"), w);
     note->setObjectName(QStringLiteral("dim"));
     note->setWordWrap(true);
     v->addWidget(note);
     v->addStretch();
 
     auto* row = new QHBoxLayout;
-    auto* lic = new QPushButton(QStringLiteral("Lizenz …"), w);
+    auto* lic = new QPushButton(T("options.about.license_button"), w);
     connect(lic, &QPushButton::clicked, this, [this] {
         QMessageBox box(this);
-        box.setWindowTitle(QStringLiteral("Lizenz – ") + appinfo::name());
-        box.setText(QStringLiteral("<b>%1</b><br>Copyright 2026 %2<br><br>"
-                                   "Lizenziert unter der Apache License, Version 2.0. Die Software darf genutzt, verändert und "
-                                   "weitergegeben werden – auch kommerziell –, solange der Urhebervermerk und die NOTICE-Datei "
-                                   "erhalten bleiben und Änderungen gekennzeichnet werden. Ohne Gewähr.<br><br>"
-                                   "Vollständiger Text: Datei <i>LICENSE</i> im Programmordner bzw. "
-                                   "<a style='color:%3' href='https://www.apache.org/licenses/LICENSE-2.0'>apache.org/licenses/LICENSE-2.0</a>")
+        box.setWindowTitle(T("options.about.license_title").arg(appinfo::name()));
+        box.setText(T("options.about.license_text")
                         .arg(appinfo::name(), appinfo::author(), theme().accent2.name()));
         box.setTextFormat(Qt::RichText);
         box.exec();
@@ -886,8 +886,33 @@ QWidget* OptionsDialog::buildGeneral() {
     QWidget* w = page(this, f);
     theme_ = new QComboBox(w);
     for (const Theme& t : ThemeManager::instance().themes()) theme_->addItem(t.name, t.id);
-    f->addRow(QStringLiteral("Theme"), theme_);
-    autostart_ = new QCheckBox(QStringLiteral("Beim Anmelden im Tray starten"), w);
+    f->addRow(T("options.general.theme"), theme_);
+    // language: language/<code>.json (+ optional <code>.png flag); takes effect after a restart
+    {
+        auto* row = new QHBoxLayout;
+        auto* lang = new QComboBox(w);
+        lang->setIconSize(QSize(24, 18));
+        const QString sys = QString::fromStdString(lgcast::i18n::system_language());
+        lang->addItem(languageIcon(sys), T("options.general.language_auto").arg(sys), QString());
+        for (const auto& l : lgcast::i18n::available())
+            lang->addItem(languageIcon(QString::fromStdString(l.code)), QString::fromStdString(l.name), QString::fromStdString(l.code));
+        lang->setCurrentIndex(qMax(0, lang->findData(QString::fromStdString(lgcast::i18n::configured()))));
+        row->addWidget(lang, 1);
+        auto* restart = new QPushButton(T("options.general.language_restart"), w);
+        restart->setVisible(false);
+        row->addWidget(restart);
+        f->addRow(T("options.general.language"), row);
+        connect(lang, &QComboBox::activated, this, [lang, restart](int i) {
+            lgcast::i18n::set_configured(lang->itemData(i).toString().toStdString());
+            restart->setVisible(true);
+        });
+        connect(restart, &QPushButton::clicked, this, [] {
+            // start a new instance once this one is gone (single-instance socket), then quit
+            QProcess::startDetached(QCoreApplication::applicationFilePath(), {QStringLiteral("--restarted")});
+            QCoreApplication::quit();
+        });
+    }
+    autostart_ = new QCheckBox(T("options.general.autostart"), w);
     f->addRow(QString(), autostart_);
     connect(theme_, &QComboBox::activated, this, [this](int i) {
         const QString id = theme_->itemData(i).toString();
@@ -905,7 +930,7 @@ QWidget* OptionsDialog::buildGeneral() {
         theme_->setCurrentIndex(qMax(0, theme_->findData(ThemeManager::instance().current().id)));
     });
     connect(autostart_, &QCheckBox::toggled, this, [this](bool on) {
-        if (!setAutostart(on)) QMessageBox::warning(this, QStringLiteral("Autostart"), QStringLiteral("Autostart-Datei kann nicht geschrieben werden."));
+        if (!setAutostart(on)) QMessageBox::warning(this, T("options.general.autostart_title"), T("options.general.autostart_error"));
     });
     return w;
 }
@@ -922,7 +947,7 @@ void OptionsDialog::refresh(const AppSettings& s) {
     slideVideo_->setChecked(s.slideVideo);
     slideMusic_->setCurrentIndex(s.slideMusic);
     slideDirPath_ = s.slideMusicDir;
-    slideDir_->setText(slideDirPath_.isEmpty() ? QStringLiteral("Ordner wählen …") : QStringLiteral("📁 ") + QFileInfo(slideDirPath_).fileName());
+    slideDir_->setText(slideDirPath_.isEmpty() ? T("options.playback.choose_folder") : QStringLiteral("📁 ") + QFileInfo(slideDirPath_).fileName());
     slideDir_->setToolTip(slideDirPath_);
     slideDir_->setVisible(s.slideMusic == 1);
     slideMusic_->setEnabled(s.slideVideo);
@@ -945,7 +970,7 @@ void OptionsDialog::refresh(const AppSettings& s) {
     phoneAutoTv_->setEnabled(s.phoneAudio);
     {
         const QStringList ph = PhoneAudio::pairedPhones();
-        phonePaired_->setText(ph.isEmpty() ? QStringLiteral("noch kein Gerät") : ph.join(", "));
+        phonePaired_->setText(ph.isEmpty() ? T("options.network.no_paired") : ph.join(", "));
     }
     updatePhoneInfo();
     theme_->setCurrentIndex(qMax(0, theme_->findData(ThemeManager::instance().current().id)));

@@ -19,9 +19,17 @@ float GrayImage::sample(float x, float y) const {
 }
 
 
-GrayImage render_text(const std::string& text, int px) {
+bool needs_own_font(const std::string& text) {
+    for (uint32_t cp : utf8_codepoints(text))
+        if (cp >= 0x250 && !(cp >= 0x2000 && cp <= 0x206F)) return true;
+    return false;
+}
+
+GrayImage render_text(const std::string& text, int px, const std::string& font) {
     GrayImage img;
     if (text.empty() || px < 4) return img;
+    const std::string fontOpt = font.empty() ? drawtext_font_option(text) : font;
+    if (fontOpt.empty()) return img;  // no installed font has these characters: show nothing rather than boxes
     static std::atomic<int> counter{0};
     std::string tf = cache_dir() + "/text-" + std::to_string(getpid()) + "-" + std::to_string(counter++) + ".txt";
     if (FILE* f = std::fopen(tf.c_str(), "w")) {
@@ -33,7 +41,7 @@ GrayImage render_text(const std::string& text, int px) {
     // even sizes: the lavfi colour source rounds odd sizes down (yuv420p), the output would be shorter
     const int W = std::clamp(int(text.size()) * px + 2 * px, 64, 8192) & ~1, H = (px * 2) & ~1;
     // font and text file go into filter options: escaped where needed (Windows: "C:" …)
-    std::string vf = "drawtext=" + drawtext_font_option() + ":textfile=" + filter_path(tf) + ":expansion=none:fontsize=" + std::to_string(px) +
+    std::string vf = "drawtext=" + fontOpt + ":textfile=" + filter_path(tf) + ":expansion=none:fontsize=" + std::to_string(px) +
                      ":fontcolor=white:x=" + std::to_string(px / 2) + ":y=(h-th)/2,format=gray";
     std::string out;
     run_capture({"ffmpeg", "-nostdin", "-hide_banner", "-loglevel", "error", "-f", "lavfi", "-i",
