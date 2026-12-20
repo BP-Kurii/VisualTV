@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Patrick Baumgartner
 cmake_minimum_required(VERSION 3.16)
-project(visualtv VERSION 1.0.0 LANGUAGES CXX)
+project(visualtv VERSION 1.0.1 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)

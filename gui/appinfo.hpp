@@ -6,7 +6,7 @@
 #include <QString>
 
 #ifndef VISUALTV_VERSION
-#define VISUALTV_VERSION "1.0.0"
+#define VISUALTV_VERSION "1.0.1"
 #endif
 #ifndef VISUALTV_WEBSITE
 #define VISUALTV_WEBSITE ""

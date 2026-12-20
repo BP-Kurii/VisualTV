@@ -1020,37 +1020,77 @@ std::vector<std::string> session_decoder_args(const std::vector<std::string>& fi
     return args;
 }
 
+namespace {
+// VAAPI device of an Intel or AMD GPU ("" = none; NVIDIA has NVENC)
+std::string vaapi_device() {
+#ifdef __linux__
+    for (int i = 128; i < 136; ++i) {
+        std::ifstream f("/sys/class/drm/renderD" + std::to_string(i) + "/device/vendor");
+        std::string vendor;
+        if (f >> vendor && (vendor == "0x8086" || vendor == "0x1002")) return "/dev/dri/renderD" + std::to_string(i);
+    }
+#endif
+    return "";
+}
+
+// "20M" → "10M" (average bitrate of the hardware encoders that need one)
+std::string half_rate(const std::string& r) {
+    const double v = std::atof(r.c_str()) * (r.find('M') != std::string::npos ? 1000 : 1);
+    return std::to_string(int(v / 2)) + "k";
+}
+
+// test with exactly the stream's settings: a wrong option or a missing driver fails here, not in the stream
+bool encoder_works(const std::string& enc, const H264Params& p) {
+    std::vector<std::string> cmd = {"ffmpeg", "-nostdin", "-hide_banner", "-loglevel", "error", "-f", "lavfi", "-i",
+                                    "color=c=black:s=" + std::to_string(p.width) + "x" + std::to_string(p.height) + ":r=30",
+                                    "-frames:v", "3"};
+    if (const std::string f = h264_upload_filter(enc); !f.empty()) cmd.insert(cmd.end(), {"-vf", f});
+    auto va = h264_args(enc, p);
+    cmd.insert(cmd.end(), va.begin(), va.end());
+    cmd.insert(cmd.end(), {"-f", "null", "-"});
+    std::string out;
+    return run_capture(cmd, out) == 0;
+}
+}  // namespace
+
 std::string choose_h264_encoder(const std::string& pref, const H264Params& p, bool need_frame_packing) {
     if (pref == "cpu") return "x264";
-    if (pref == "auto" && need_frame_packing) return "x264";
+    if (pref != "nvenc" && need_frame_packing) return "x264";
     static std::mutex mu;
-    static std::map<std::string, std::pair<bool, std::chrono::steady_clock::time_point>> cache;
+    static std::map<std::string, std::pair<std::string, std::chrono::steady_clock::time_point>> cache;
     std::lock_guard<std::mutex> lk(mu);
-    const std::string key = std::to_string(p.width) + "x" + std::to_string(p.height) + "/" + p.quality + "/" + p.level;
-    auto now = std::chrono::steady_clock::now();
-    auto it = cache.find(key);
-    if (it == cache.end() || now - it->second.second > std::chrono::minutes(2)) {
-        // auto: keep away from a GPU that is nearly full (e.g. ML training) – NVENC needs a few
+    const std::string key = pref + "/" + std::to_string(p.width) + "x" + std::to_string(p.height) + "/" + p.quality + "/" + p.level + "/" + p.profile;
+    const auto now = std::chrono::steady_clock::now();
+    if (auto it = cache.find(key); it != cache.end() && now - it->second.second <= std::chrono::minutes(2)) return it->second.first;
+    std::string found = "x264";  // fallback when no hardware encoder is usable right now (e.g. GPU memory full)
+    bool nvenc = pref != "igpu";
+    if (pref == "auto") {
+        // keep away from a GPU that is nearly full (e.g. ML training) – NVENC needs a few
         // hundred MB and could otherwise take memory the other program is about to allocate
-        if (pref == "auto") {
-            std::string free;
-            if (run_capture({"nvidia-smi", "--query-gpu=memory.free", "--format=csv,noheader,nounits"}, free) == 0 &&
-                std::atoi(free.c_str()) < 1500) {
-                it = cache.insert_or_assign(key, std::make_pair(false, now)).first;
-                return "x264";
-            }
-        }
-        // test with exactly the stream's settings: a wrong option fails here, not in the stream
-        std::vector<std::string> cmd = {"ffmpeg", "-nostdin", "-hide_banner", "-loglevel", "error", "-f", "lavfi", "-i",
-                                        "color=c=black:s=" + std::to_string(p.width) + "x" + std::to_string(p.height) + ":r=30",
-                                        "-frames:v", "3"};
-        auto va = h264_args("nvenc", p);
-        cmd.insert(cmd.end(), va.begin(), va.end());
-        cmd.insert(cmd.end(), {"-f", "null", "-"});
-        std::string out;
-        it = cache.insert_or_assign(key, std::make_pair(run_capture(cmd, out) == 0, now)).first;
+        std::string free;
+        if (run_capture({"nvidia-smi", "--query-gpu=memory.free", "--format=csv,noheader,nounits"}, free) == 0 &&
+            std::atoi(free.c_str()) < 1500)
+            nvenc = false;
     }
-    return it->second.first ? "nvenc" : "x264";  // fallback when NVENC isn't usable right now (e.g. GPU memory full)
+    if (nvenc && encoder_works("nvenc", p)) found = "nvenc";
+    // graphics built into the processor (Intel Quick Sync; Linux: also AMD). Miracast (baseline) stays with x264.
+    if (found == "x264" && pref != "nvenc" && p.profile != "baseline") {
+#ifdef _WIN32
+        if (encoder_works("qsv", p)) found = "qsv";
+#else
+        if (!vaapi_device().empty()) {
+            if (encoder_works("vaapi", p)) found = "vaapi";
+            else if (encoder_works("vaapi_lp", p)) found = "vaapi_lp";  // some Intel chips only have the low-power encoder
+            else if (encoder_works("qsv", p)) found = "qsv";
+        }
+#endif
+    }
+    cache.insert_or_assign(key, std::make_pair(found, now));
+    return found;
+}
+
+std::string h264_upload_filter(const std::string& encoder) {
+    return starts_with(encoder, "vaapi") ? "format=nv12,hwupload" : "";
 }
 
 std::vector<std::string> h264_args(const std::string& encoder, const H264Params& p) {
@@ -1063,6 +1103,18 @@ std::vector<std::string> h264_args(const std::string& encoder, const H264Params&
         a = {"-c:v", "h264_nvenc", "-preset", preset, "-tune", "hq", "-rc", "vbr", "-cq", cq, "-b:v", "0",
              "-maxrate", p.maxrate, "-bufsize", p.bufsize, "-bf", p.low_latency ? "0" : "2", "-pix_fmt", "yuv420p"};
         if (p.low_latency) a.insert(a.end(), {"-rc-lookahead", "0", "-delay", "0"});
+    } else if (starts_with(encoder, "vaapi")) {  // pictures come from h264_upload_filter()
+        a = {"-vaapi_device", vaapi_device(), "-c:v", "h264_vaapi", "-rc_mode", "VBR", "-b:v", half_rate(p.maxrate),
+             "-maxrate", p.maxrate, "-bufsize", p.bufsize, "-bf", "0"};
+        if (encoder == "vaapi_lp") a.insert(a.end(), {"-low_power", "1"});
+    } else if (encoder == "qsv") {
+        a = {"-c:v", "h264_qsv", "-preset", p.quality == "high" ? "medium" : p.quality == "fast" ? "veryfast" : "faster",
+             "-b:v", half_rate(p.maxrate), "-maxrate", p.maxrate, "-bufsize", p.bufsize, "-bf", "0", "-pix_fmt", "nv12"};
+        if (p.low_latency) a.insert(a.end(), {"-async_depth", "1"});
+        std::string level = p.level;  // Quick Sync wants "41" instead of "4.1"
+        level.erase(std::remove(level.begin(), level.end(), '.'), level.end());
+        a.insert(a.end(), {"-profile:v", p.profile, "-level", level, "-g", std::to_string(p.gop)});
+        return a;
     } else {
         std::string preset = p.quality == "fast" ? "ultrafast" : p.quality == "high" ? "faster" : "veryfast";
         if (p.height > 1440) preset = p.quality == "high" ? "veryfast" : p.quality == "fast" ? "ultrafast" : "superfast";
@@ -1164,11 +1216,17 @@ std::vector<std::string> stream_command(const Plan& p, double ss) {
     }
     if (p.video_stream >= 0) {
         const std::string v = "0:" + std::to_string(p.video_stream);
+        H264Params hp;
+        hp.film = true;
+        hp.gop = 50;
+        const std::string encoder = p.mode == Mode::Transcode ? choose_h264_encoder(p.encoder_pref, hp) : "";
+        const std::string upload = h264_upload_filter(encoder);  // hardware encoders that take pictures in GPU memory
         const Track* sub = p.subtitle_sel >= 0 ? &p.subtitle_tracks[size_t(p.subtitle_sel)] : nullptr;
         if (sub && !sub->text) {
             // bitmap subtitles (PGS/DVD): overlay the subtitle stream onto the picture
             std::string fc = "[" + v + "][0:" + std::to_string(p.subtitle_stream) + "]overlay=(W-w)/2:H-h";
             if (!p.vfilter.empty()) fc += "," + p.vfilter;
+            if (!upload.empty()) fc += "," + upload;
             args.insert(args.end(), {"-filter_complex", fc + "[v]", "-map", "[v]"});
         } else {
             args.insert(args.end(), {"-map", v});
@@ -1190,14 +1248,12 @@ std::vector<std::string> stream_command(const Plan& p, double ss) {
                 if (ss > 0) sf = "setpts=PTS+" + std::to_string(ss) + "/TB," + sf + ",setpts=PTS-STARTPTS";
                 vf = vf.empty() ? sf : sf + "," + vf;
             }
+            if (!upload.empty()) vf += (vf.empty() ? "" : ",") + upload;
             if (!vf.empty()) args.insert(args.end(), {"-vf", vf});
         }
         if (p.audio_stream >= 0) args.insert(args.end(), {"-map", "0:" + std::to_string(p.audio_stream)});
         if (p.mode == Mode::Transcode) {
-            H264Params hp;
-            hp.film = true;
-            hp.gop = 50;
-            auto va = h264_args(choose_h264_encoder(p.encoder_pref, hp), hp);
+            auto va = h264_args(encoder, hp);
             args.insert(args.end(), va.begin(), va.end());
         }
     }

@@ -769,6 +769,7 @@
  "options.video.encoder": "Codificatore video",
  "options.video.encoder_auto": "Automatico",
  "options.video.encoder_nvenc": "NVIDIA NVENC (scheda grafica)",
+ "options.video.encoder_igpu": "Grafica Intel/AMD nel processore",
  "options.video.encoder_tip": "Automatico: NVENC se sono liberi ≥ 1.5 GB di memoria grafica (non per il 3D), altrimenti la CPU.\nSe NVENC non riesce, si passa automaticamente alla CPU.",
  "options.video.mirror_auto": "Automatico: Miracast, altrimenti DLNA",
  "options.video.mirror_dlna": "Sempre DLNA",

@@ -2,6 +2,12 @@
 // Copyright 2026 Patrick Baumgartner
 #include "viz/canvas.hpp"
 
+#include <atomic>
+#include <condition_variable>
+#include <functional>
+#include <memory>
+#include <mutex>
+#include <vector>
 #include <algorithm>
 #include <cmath>
 #include <random>
@@ -34,19 +40,73 @@ Rgb parse_hex(const std::string& hex, Rgb fallback) {
     return {float((v >> 16) & 255), float((v >> 8) & 255), float(v & 255)};
 }
 
+// Worker threads that stay alive (starting threads for every step of every frame is expensive). The rows are handed
+// out in small pieces, so on CPUs with fast and slow cores (Intel laptops) nobody waits for the slowest core.
+namespace {
+struct RowJob {
+    const std::function<void(int, int)>* fn;
+    int h, step, pieces;
+    std::atomic<int> next{0};
+    int done = 0;  // guarded by the pool's mutex
+};
+class RowPool {
+public:
+    explicit RowPool(int workers) {
+        for (int i = 0; i < workers; ++i) std::thread([this] { loop(); }).detach();
+    }
+    void run(int h, int step, const std::function<void(int, int)>& fn) {
+        auto job = std::make_shared<RowJob>();
+        job->fn = &fn;
+        job->h = h;
+        job->step = step;
+        job->pieces = (h + step - 1) / step;
+        {
+            std::lock_guard<std::mutex> lk(mu_);
+            jobs_.push_back(job);
+        }
+        wake_.notify_all();
+        work(*job);  // the caller helps, so nested and simultaneous calls can't block each other
+        std::unique_lock<std::mutex> lk(mu_);
+        finished_.wait(lk, [&] { return job->done == job->pieces; });
+        jobs_.erase(std::remove(jobs_.begin(), jobs_.end(), job), jobs_.end());
+    }
+
+private:
+    void work(RowJob& j) {
+        int n = 0;
+        for (int i; (i = j.next.fetch_add(1)) < j.pieces; ++n) (*j.fn)(i * j.step, std::min(j.h, (i + 1) * j.step));
+        if (!n) return;
+        std::lock_guard<std::mutex> lk(mu_);
+        j.done += n;
+        if (j.done == j.pieces) finished_.notify_all();
+    }
+    void loop() {
+        std::unique_lock<std::mutex> lk(mu_);
+        for (;;) {
+            std::shared_ptr<RowJob> job;
+            wake_.wait(lk, [&] {
+                for (auto& j : jobs_)
+                    if (j->next < j->pieces) { job = j; return true; }
+                return false;
+            });
+            lk.unlock();
+            work(*job);
+            job.reset();
+            lk.lock();
+        }
+    }
+    std::mutex mu_;
+    std::condition_variable wake_, finished_;
+    std::vector<std::shared_ptr<RowJob>> jobs_;
+};
+}  // namespace
+
 void parallel_rows(int h, const std::function<void(int, int)>& fn) {
     static const int cores = std::max(1u, std::min(16u, std::thread::hardware_concurrency()));
-    int n = std::min(cores, std::max(1, h / 16));
-    if (n <= 1) { fn(0, h); return; }
-    std::vector<std::thread> ts;
-    ts.reserve(size_t(n - 1));
-    int step = (h + n - 1) / n;
-    for (int i = 1; i < n; ++i) {
-        int y0 = i * step, y1 = std::min(h, y0 + step);
-        if (y0 < y1) ts.emplace_back(fn, y0, y1);
-    }
-    fn(0, std::min(h, step));
-    for (auto& t : ts) t.join();
+    const int n = std::min(cores * 4, h / 16);
+    if (cores <= 1 || n <= 1) { fn(0, h); return; }
+    static RowPool* pool = new RowPool(cores - 1);  // never freed: the threads live until the process ends
+    pool->run(h, (h + n - 1) / n, fn);
 }
 
 void Canvas::resize(int W, int H) {

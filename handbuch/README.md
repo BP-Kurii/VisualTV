@@ -332,7 +332,7 @@ Die Medientasten der Tastatur funktionieren auch, wenn das Fenster nicht im Vord
 | **„… holt den Stream nicht ab“** | Die Firewall blockiert. Linux: `sudo ufw allow 52380/tcp`. Windows: *Windows-Sicherheit › Firewall › App durch Firewall zulassen* und VisualTV für private Netzwerke erlauben |
 | **Ton stottert am Anfang** | *Optionen › Visualisierungen › Sanfter Start* höher stellen |
 | **Visualisierung ruckelt** | unter *Visualisierungen …* Auflösung oder Bilder/s verringern |
-| **Film ruckelt** | Bei *LIVE-ENCODING* ist der PC zu langsam: unter *Optionen › Video & Untertitel* den Video-Encoder *NVIDIA NVENC* wählen, falls vorhanden. Bei WLAN-Problemen hilft ein Netzwerkkabel |
+| **Film ruckelt** | Bei *LIVE-ENCODING* ist der PC zu langsam: unter *Optionen › Video & Untertitel* den Video-Encoder auf *Automatisch* lassen (nutzt NVIDIA- und Intel-Grafik, falls vorhanden). Bei WLAN-Problemen hilft ein Netzwerkkabel |
 | **Bild kommt erst nach Sekunden** | normal: Der Fernseher füllt zuerst seinen Puffer |
 | **Power-Knopf fehlt** | Der Fernseher lässt sich nicht über das Netzwerk schalten oder ist noch nicht erkannt |
 | **Fire-TV-Vorschau ist schwarz** | normal bei Netflix & Co. (Kopierschutz) |

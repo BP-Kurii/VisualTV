@@ -769,6 +769,7 @@
  "options.video.encoder": "ビデオエンコーダー",
  "options.video.encoder_auto": "自動",
  "options.video.encoder_nvenc": "NVIDIA NVENC（グラフィックカード）",
+ "options.video.encoder_igpu": "プロセッサ内蔵の Intel/AMD グラフィックス",
  "options.video.encoder_tip": "自動: グラフィックメモリの空きが 1.5 GB 以上なら NVENC（3D を除く）、それ以外は CPU。\nNVENC が失敗した場合は自動的に CPU に切り替わります。",
  "options.video.mirror_auto": "自動: Miracast、使えない場合は DLNA",
  "options.video.mirror_dlna": "常に DLNA",

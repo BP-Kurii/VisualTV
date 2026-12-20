@@ -7,7 +7,7 @@
 //              [--ss 0] [--width 1280 --height 720 --fps 30]
 //              [--mode fixed|random|cycle] [--preset tunnel] [--pool tunnel,plasma] [--cycle 30]
 //              [--palette theme|rainbow|fire|ice|neon|sunset|…|random]  (all: see palette_names()) [--accent ff2bd6 --accent2 00e5ff]
-//              [--sensitivity 1.0] [--quality fast|balanced|high] [--encoder auto|nvenc|cpu]
+//              [--sensitivity 1.0] [--quality fast|balanced|high] [--encoder auto|nvenc|igpu|cpu]
 //              [--ramp 10]                        soft start: seconds at lower quality (x264, 0 = off)
 //              [--title] [--cover] [--karaoke]   animated title, album cover, synced .lrc lyrics
 //              [--palette cover]                  colours from the album cover
@@ -114,6 +114,76 @@ static void to_yuv420(const Canvas& c, std::vector<uint8_t>& out) {
 
 // Hands finished frames to the encoder on a separate thread, so rendering the next
 // frame overlaps with the (blocking) pipe write of the previous one.
+// Keeps the stream ahead of the TV on slow computers: watches how fast pictures are made and, before the TV's buffer
+// runs dry, draws the effects smaller and finally fewer different pictures per second. Goes back up when there is room.
+// Test aid: VISUALTV_SPEED_LEVEL=<n> starts (and stays) at a level.
+class SpeedControl {
+    using clock = std::chrono::steady_clock;
+    struct Level { float scale; int repeat; };
+
+public:
+    SpeedControl(int fps, bool live, bool off) : live_(live), off_(off) {
+        if (fps >= 50) levels_ = {{1.f, 1}, {1.f, 2}, {0.75f, 2}, {0.6f, 2}, {0.5f, 3}, {0.4f, 4}};
+        else levels_ = {{1.f, 1}, {0.75f, 1}, {0.6f, 1}, {0.5f, 1}, {0.5f, 2}, {0.4f, 2}};
+        if (const char* e = std::getenv("VISUALTV_SPEED_LEVEL"); e && *e) {
+            level_ = std::clamp(std::atoi(e), 0, int(levels_.size()) - 1);
+            off_ = forced_ = true;
+        }
+        start_ = mark_ = clock::now();
+    }
+    int repeat() const { return levels_[size_t(level_)].repeat; }
+    float scale() const { return levels_[size_t(level_)].scale; }
+    void waited_for_sound(clock::duration d) { sound_ += secs(d); }
+    void waited_for_output(clock::duration d) {
+        output_ += secs(d);
+        if (secs(d) > 0.5) paused_ += secs(d);  // TV paused / buffers full: not our speed
+    }
+    // after every picture; `made` = seconds of the stream produced so far. True: scale() changed.
+    bool update(double made) {
+        if (forced_) { forced_ = false; return true; }
+        if (off_) return false;
+        const auto now = clock::now();
+        const double wall = secs(now - mark_);
+        if (wall < 1.5) return false;
+        const double rate = (made - made_) / wall, lead = made - (secs(now - start_) - paused_);
+        const double waitOut = output_ / wall, busy = 1 - sound_ / wall;
+        mark_ = now;
+        made_ = made;
+        sound_ = output_ = 0;
+        const int before = level_;
+        const double total = secs(now - start_);
+        bool slow, easy;
+        if (live_) {  // the sound arrives in real time: hardly any waiting for it = falling behind
+            slow = total > 4 && busy > 0.93 && rate < 1.1;
+            easy = busy < 0.4;
+        } else {
+            slow = lead < 12 && rate < 1.15;
+            easy = lead > 25 && (rate > 1.8 || waitOut > 0.6);
+        }
+        if (slow && level_ + 1 < int(levels_.size())) {
+            // far too slow: two levels at once
+            level_ = std::min(level_ + (rate < 0.7 ? 2 : 1), int(levels_.size()) - 1);
+            if (total - raised_ < 60) noRaise_ = total + 120;  // the last step up was too much
+        } else if (easy && level_ > 0 && total > noRaise_ && total - changed_ > 10) {
+            --level_;
+            raised_ = total;
+        }
+        if (level_ == before) return false;
+        changed_ = total;
+        std::fprintf(stderr, "visualtv-viz: speed level %d -> %d (rate %.2f, lead %.1f s, scale %.2f, every %d. frame)\n", before, level_,
+                     rate, lead, double(scale()), repeat());
+        return true;
+    }
+
+private:
+    static double secs(clock::duration d) { return std::chrono::duration<double>(d).count(); }
+    std::vector<Level> levels_;
+    int level_ = 0;
+    bool live_, off_, forced_ = false;
+    clock::time_point start_, mark_;
+    double made_ = 0, sound_ = 0, output_ = 0, paused_ = 0, raised_ = -1e9, changed_ = -1e9, noRaise_ = -1e9;
+};
+
 class FrameWriter {
 public:
     explicit FrameWriter(int fd) : fd_(fd), th_([this] { loop(); }) {}
@@ -483,6 +553,7 @@ int main(int argc, char** argv) {
         if (es.stereo != "off") hp.frame_packing = es.stereo == "tab" ? "4" : "3";
         const std::string encoder = choose_h264_encoder(enc_pref, hp, es.stereo != "off");
         std::fprintf(stderr, "visualtv-viz: H.264 encoder %s (requested: %s)\n", encoder.c_str(), enc_pref.c_str());
+        if (const std::string f = h264_upload_filter(encoder); !f.empty()) vf = f;
         std::vector<std::string> enc = {"ffmpeg", "-hide_banner", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "yuv420p",
                                         "-video_size", size, "-framerate", std::to_string(fps)};
         // live: no probing of the inputs (format/rate are known). ffmpeg would read audio from the FIFO before
@@ -578,11 +649,17 @@ int main(int argc, char** argv) {
     long frame = 0;
     auto t0 = std::chrono::steady_clock::now();
 
+    SpeedControl speed(fps, live, raw || bench > 0 || analyze || !out_file.empty());
+    long collectAt = 0;
+
     while (!g_quit) {
-        long long need = (long long)((frame + 1) * spf);
+        const int step = speed.repeat();  // slow computer: one picture for several frames of the stream
+        long long need = (long long)((frame + step) * spf);
         // decode until the look-ahead is filled (or the music ends)
         while (!eof && !g_quit && feeder.buffered() < (need - (long long)(frame * spf)) + feeder.lookahead_frames()) {
+            const auto r0 = std::chrono::steady_clock::now();
             ssize_t n = ::read(pcm_fd, rd.data() + carry, rd.size() - carry);
+            speed.waited_for_sound(std::chrono::steady_clock::now() - r0);
             if (n < 0 && errno == EINTR) continue;
             if (n <= 0) { eof = true; break; }
             size_t bytes = carry + size_t(n), frames = bytes / 8;
@@ -593,8 +670,8 @@ int main(int argc, char** argv) {
         }
         if (duration > 0 && frame * dt >= duration) break;
         double t = ss + frame * dt;
-        if (frame % 30 == 0) collectMaps();
-        if (!feeder.step(need, dt, t, an)) break;  // no audio left
+        if (frame >= collectAt) { collectMaps(); collectAt = frame + 30; }
+        if (!feeder.step(need, dt * step, t, an)) break;  // no audio left
         if (analyze) {  // calibration aid: one line per frame
             std::printf("%.3f bass=%.5f rms=%.4f beat=%d energy=%.2f section=%d tension=%.2f%s", t, an.bass_raw, an.rms_raw,
                         int(an.beat), an.energy, an.section, an.tension, an.accent ? " accent" : "");
@@ -604,8 +681,8 @@ int main(int argc, char** argv) {
             ++frame;
             continue;
         }
-        const Canvas& c = engine.render(an, t, dt);
-        ++frame;
+        const Canvas& c = engine.render(an, t, dt * step);
+        frame += step;
         if (bench > 0) {
             if (frame * dt >= bench) break;
             continue;
@@ -616,7 +693,16 @@ int main(int argc, char** argv) {
         } else {
             to_yuv420(c, yuv);
         }
-        if (!writer->push(yuv)) break;
+        const auto w0 = std::chrono::steady_clock::now();
+        bool ok = true;
+        std::vector<uint8_t> copy;
+        for (int i = 1; i < step && ok; ++i) {
+            copy = yuv;
+            ok = writer->push(copy);
+        }
+        if (!ok || !writer->push(yuv)) break;
+        speed.waited_for_output(std::chrono::steady_clock::now() - w0);
+        if (speed.update(frame * dt)) engine.set_render_scale(speed.scale());
     }
 
     if (bench > 0) {

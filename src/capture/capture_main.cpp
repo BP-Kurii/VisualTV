@@ -360,7 +360,7 @@ int main(int argc, char** argv) {
                                         // test aid: the wall clock burned in (measures the delay to the TV picture)
                                         (std::getenv("VISUALTV_CAPTURE_CLOCK") ? std::string(",drawtext=font=Sans:fontsize=h/9:fontcolor=yellow:box=1:boxcolor=black:x=40:y=40:text='%{localtime\\:%T}'") : std::string()) +
                                         (std::getenv("VISUALTV_CAPTURE_LABEL") ? std::string(",drawtext=font=Sans:fontsize=h/7:fontcolor=white:box=1:boxcolor=red:x=(w-tw)/2:y=h-th-60:text='") + std::getenv("VISUALTV_CAPTURE_LABEL") + "'" : std::string()) +
-                                        ",format=yuv420p"});
+                                        (h264_upload_filter(encoder).empty() ? std::string(",format=yuv420p") : "," + h264_upload_filter(encoder))});
     auto va = h264_args(encoder, hp);
     args.insert(args.end(), va.begin(), va.end());
     if (audio) args.insert(args.end(), {"-c:a", "aac", "-b:a", "192k", "-ac", "2", "-ar", "48000"});

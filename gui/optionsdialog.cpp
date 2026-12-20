@@ -277,6 +277,7 @@ QWidget* OptionsDialog::buildVideo() {
     encoder_ = new QComboBox(w);
     encoder_->addItem(T("options.video.encoder_auto"), "auto");
     encoder_->addItem(T("options.video.encoder_nvenc"), "nvenc");
+    encoder_->addItem(T("options.video.encoder_igpu"), "igpu");
     encoder_->addItem(QStringLiteral("CPU (x264)"), "cpu");
     encoder_->setToolTip(T("options.video.encoder_tip"));
     f->addRow(T("options.video.encoder"), encoder_);

@@ -58,6 +58,8 @@ Engine::Engine(const EngineSettings& s)
         rh_ = (s_.height / 2) & ~1;
         big_.resize(s_.width, s_.height);
     }
+    ew_ = rw_;
+    eh_ = rh_;
     eyeOut_[0].resize(rw_, rh_);
     if (stereo_) eyeOut_[1].resize(rw_, rh_);
     post_[0].resize(rw_, rh_);
@@ -122,9 +124,40 @@ void Engine::start(Slot& s, const std::string& id) {
     s.id = id;
     const EffectInfo* info = find_effect(id);  // a plugin effect may have been switched off meanwhile
     s.fx = (info ? info : &effects().front())->create();
-    s.canvas[0].resize(rw_, rh_);
-    if (stereo_) s.canvas[1].resize(rw_, rh_);
-    s.fx->resize(rw_, rh_);
+    s.canvas[0].resize(ew_, eh_);
+    if (stereo_) s.canvas[1].resize(ew_, eh_);
+    s.fx->resize(ew_, eh_);
+}
+
+void Engine::set_render_scale(float k) {
+    k = std::clamp(k, 0.4f, 1.f);
+    const int w = std::max(160, int(rw_ * k) & ~1), h = std::max(90, int(rh_ * k) & ~1);
+    if (slides_ || (w == ew_ && h == eh_)) return;  // (photos: cheap anyway)
+    ew_ = w;
+    eh_ = h;
+    for (int i = 0; i < (stereo_ ? 2 : 1); ++i) {
+        eyeOut_[i].resize(w, h);
+        if (w != rw_ || h != rh_) scaled_[i].resize(rw_, rh_);
+    }
+    for (Slot* s : {&cur_, &prev_}) {
+        if (!s->fx) continue;
+        for (int i = 0; i < (stereo_ ? 2 : 1); ++i) s->canvas[i].resize(w, h);
+        s->fx->resize(w, h);
+    }
+}
+
+const Canvas& Engine::enlarge(const Canvas& src, int index) {
+    if (src.w == rw_ && src.h == rh_) return src;
+    Canvas& dst = scaled_[index];
+    const float sx = float(src.w) / rw_, sy = float(src.h) / rh_;
+    parallel_rows(rh_, [&](int y0, int y1) {
+        for (int y = y0; y < y1; ++y) {
+            Pixel* out = &dst.px[size_t(y) * rw_];
+            const float fy = (y + 0.5f) * sy - 0.5f;
+            for (int x = 0; x < rw_; ++x) out[x] = src.sample((x + 0.5f) * sx - 0.5f, fy);
+        }
+    });
+    return dst;
 }
 
 Analysis Engine::shape(const Analysis& in) const {
@@ -217,7 +250,9 @@ void Engine::set_slides(std::vector<std::string> images, double interval, double
     slides_ = std::make_unique<SlideShow>(std::move(images), interval, rw_, rh_, s_.seed ^ 0x51DE5u, offset, captions, places_online);
 }
 
-const Canvas& Engine::render_view(const Analysis& a, double t, double dt, const View& v) {
+const Canvas& Engine::render_view(const Analysis& a, double t, double dt, const View& full) {
+    View v = full;
+    v.sep *= float(ew_) / float(rw_);  // disparity in pixels of the effect canvas
     Canvas& curC = cur_.canvas[v.index];
     if (slides_) {
         slides_->render(curC, a, t, v);
@@ -225,22 +260,22 @@ const Canvas& Engine::render_view(const Analysis& a, double t, double dt, const 
     }
     cur_.fx->render(curC, a, pal_, t, dt, v);
     double f = (t - fade_start_) / kFade;
-    if (!prev_.fx || f >= 1.0) return curC;
+    if (!prev_.fx || f >= 1.0) return enlarge(curC, v.index);
     Canvas& prevC = prev_.canvas[v.index];
     prev_.fx->render(prevC, a, pal_, t, dt, v);
     uint32_t k = uint32_t(std::clamp(f, 0.0, 1.0) * 256);
     const Pixel* A = prevC.px.data();
     const Pixel* B = curC.px.data();
     Pixel* O = eyeOut_[v.index].px.data();
-    parallel_rows(rh_, [&](int y0, int y1) {
-        for (size_t i = size_t(y0) * rw_, e = size_t(y1) * rw_; i < e; ++i) {
+    parallel_rows(eh_, [&](int y0, int y1) {
+        for (size_t i = size_t(y0) * ew_, e = size_t(y1) * ew_; i < e; ++i) {
             uint32_t r = 0xff000000u;
             for (int sh = 0; sh <= 16; sh += 8)
                 r |= ((((A[i] >> sh) & 255) * (256 - k) + ((B[i] >> sh) & 255) * k) >> 8) << sh;
             O[i] = r;
         }
     });
-    return eyeOut_[v.index];
+    return enlarge(eyeOut_[v.index], v.index);
 }
 
 void Engine::pack_stereo(const Canvas& left, const Canvas& right) {

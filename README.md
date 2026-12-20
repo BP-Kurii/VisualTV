@@ -518,7 +518,7 @@ per Overlay) – dafür wird live transkodiert. Kommandozeile: `visualtv play --
 Bei Live-Streams startet Spulen den Stream an der neuen Position neu. ffmpeg-Fehler landen in
 `~/.cache/visualtv/ffmpeg.log`.
 
-## Video-Encoder (NVENC)
+## Video-Encoder (NVENC, Intel/AMD, CPU)
 
 *Einstellungen → Video-Encoder*: **Automatisch** nutzt den Encoder-Chip einer NVIDIA-Grafikkarte
 (NVENC, getrennt von den Recheneinheiten – spart beim Live-Umwandeln von Videos rund 5 CPU-Kerne),
@@ -527,6 +527,14 @@ ML-Training nicht gestört wird. Für 3D wird immer x264 genommen, weil nur x264
 die automatische 3D-Umschaltung schreibt. Vor jedem Stream prüft ein Test mit 3 Bildern und den
 echten Einstellungen, ob NVENC gerade funktioniert (2 min zwischengespeichert) – sonst automatisch
 x264. *NVIDIA NVENC* erzwingt die GPU (ohne Speichergrenze), *CPU (x264)* die CPU.
+
+Ohne nutzbare NVIDIA-Karte nimmt *Automatisch* den Grafikchip im Prozessor: Intel Quick Sync, unter Linux per VAAPI
+auch AMD. Er wird vor dem Stream genauso getestet; klappt er nicht, kodiert die CPU. *Intel/AMD-Grafik im Prozessor*
+überspringt NVENC. Unter Linux braucht Intel dafür den VAAPI-Treiber (Ubuntu/Debian: `intel-media-va-driver`).
+
+**Langsame Rechner:** Kommt der PC beim Zeichnen einer Visualisierung nicht nach, rechnet VisualTV die Effekte
+automatisch kleiner (bis 40 %) und vergrößert sie, zuletzt auch mit weniger verschiedenen Bildern pro Sekunde. Titel,
+Cover und Songtexte bleiben scharf. Ist wieder Luft, geht die Qualität von selbst hoch.
 
 ## Netzwerk
 

@@ -769,6 +769,7 @@
  "options.video.encoder": "Видеокодер",
  "options.video.encoder_auto": "Автоматически",
  "options.video.encoder_nvenc": "NVIDIA NVENC (видеокарта)",
+ "options.video.encoder_igpu": "Графика Intel/AMD в процессоре",
  "options.video.encoder_tip": "Автоматически: NVENC, если свободно ≥ 1,5 GB видеопамяти (не для 3D), иначе процессор.\nЕсли NVENC даёт сбой, автоматически используется процессор.",
  "options.video.mirror_auto": "Автоматически: Miracast, иначе DLNA",
  "options.video.mirror_dlna": "Всегда DLNA",

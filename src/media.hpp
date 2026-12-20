@@ -45,7 +45,7 @@ struct PlanOptions {
     int max_height = 1080;
     // visualtv-viz options for audio files; empty = visualization disabled (plain audio)
     std::vector<std::string> viz_args;
-    std::string encoder = "auto";  // H.264 encoder for live transcoding: auto | nvenc | cpu
+    std::string encoder = "auto";  // H.264 encoder for live transcoding: auto | nvenc | igpu | cpu
     bool normalize = false;        // music: loudness normalisation (EBU R128)
     bool night = false;            // films: night mode (dynamic range compression, dialogue emphasis)
     DeviceCaps caps;               // what the TV accepts (unknown = conservative defaults)
@@ -90,7 +90,7 @@ struct Plan {
     int audio_sel = -1, subtitle_sel = -1;  // indices into the vectors above
     int video_stream = -1, audio_stream = -1, subtitle_stream = -1;  // absolute indices for -map
     std::string vfilter;                    // scaling filter for Transcode
-    std::string encoder_pref = "auto";      // Transcode: H.264 encoder preference (auto | nvenc | cpu)
+    std::string encoder_pref = "auto";      // Transcode: H.264 encoder preference (auto | nvenc | igpu | cpu)
     // crossfade session: several audio files played as one continuous stream (first = source)
     std::vector<std::string> session_files;
     std::vector<double> session_durations;
@@ -153,10 +153,10 @@ std::vector<std::string> session_decoder_args(const std::vector<std::string>& fi
                                               double crossfade, double ss, int first_input = 0,
                                               const std::vector<double>& gains = {}, const std::string& post = "");
 
-// --- H.264 encoder: CPU (x264) or NVIDIA NVENC --------------------------------------
-// `pref` auto | nvenc | cpu → "nvenc" or "x264". NVENC is only chosen when a tiny test encode
-// works right now (result cached for 2 minutes) – e.g. not when the GPU memory is full.
-// NVENC can't write the 3D frame-packing SEI, so `need_frame_packing` forces x264 in auto mode.
+// --- H.264 encoder: CPU (x264), NVIDIA NVENC or the processor's graphics (Intel Quick Sync / VAAPI) ---
+// `pref` auto | nvenc | igpu | cpu → "nvenc", "qsv", "vaapi", "vaapi_lp" or "x264". Hardware is only chosen when a
+// tiny test encode works right now (result cached for 2 minutes) – e.g. not when the GPU memory is full.
+// The hardware encoders can't write the 3D frame-packing SEI, so `need_frame_packing` forces x264 in auto mode.
 struct H264Params;
 std::string choose_h264_encoder(const std::string& pref, const H264Params& p, bool need_frame_packing = false);
 struct H264Params {
@@ -171,6 +171,8 @@ struct H264Params {
     std::string frame_packing;  // x264 only: "3" side-by-side, "4" top-and-bottom
 };
 std::vector<std::string> h264_args(const std::string& encoder, const H264Params& p);
+// what has to be at the end of the video filter chain for this encoder ("" = nothing)
+std::string h264_upload_filter(const std::string& encoder);
 std::string mode_name(Mode m);
 bool is_streamed(const Plan& p);           // produced live by ffmpeg / visualtv-viz
 // Full command line producing the live stream on stdout, starting at `ss` seconds.

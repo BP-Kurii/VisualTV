@@ -58,6 +58,9 @@ public:
     // Renders one frame at the output resolution; result stays valid until the next call.
     // Above 1080p the effects render at half resolution and are upscaled (keeps 4K real-time).
     const Canvas& render(const Analysis& a, double t, double dt);
+    // Slow computers: the effects are drawn at this fraction (0.4 … 1) of the render resolution and enlarged;
+    // titles, lyrics and drop effects stay sharp. Can change at any time.
+    void set_render_scale(float k);
     const std::string& current() const { return cur_.id; }
     void set_palette(const std::string& scheme, const Rgb& a1, const Rgb& a2);
     const std::string& palette_name() const { return pal_name_; }
@@ -103,6 +106,9 @@ private:
     Canvas out_;    // final frame when it differs from the effect canvases (3D packing)
     Canvas big_;    // upscaled output when rendering below the output resolution
     int rw_ = 0, rh_ = 0;  // render resolution
+    int ew_ = 0, eh_ = 0;  // resolution of the effects (smaller than rw_/rh_ on slow computers)
+    Canvas scaled_[2];     // effects enlarged to the render resolution
+    const Canvas& enlarge(const Canvas& src, int index);
     std::unique_ptr<SlideShow> slides_;
     const Canvas& finish(const Canvas& frame);
     static constexpr double kFade = 1.5;
