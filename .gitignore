@@ -26,4 +26,5 @@ sudo.txt
 # internal notes – stay local
 /CLAUDE.md
 /TODO.md
-/docs/
+/docs/*
+!/docs/PLUGINS.md

@@ -490,7 +490,7 @@
  "firetv.wiz.title": "Fire TV のセットアップ – VisualTV",
  "firetv.wiz.unauthorized": "👉 <b>%1</b> が見つかりました – テレビで<b>「USB デバッグを許可しますか？」</b>を承認してください（チェック + OK）。",
  "firetv.wiz.welcome_text": "VisualTV で Fire TV スティックをリモート操作できます – PC からもスマートフォンからも: 方向キー、アプリの起動、<b>検索欄へのテキスト入力</b>、ライブプレビュー。スティックがどのテレビに接続されているかも検出します。<br><br>そのためにはスティックで一度だけ設定が必要です: <b>ADB デバッグ</b>。この設定は再起動後もずっと有効です。他のデバイスはテレビ上で明示的に許可する必要があり、それが保護になります。<br><br><b>必要なもの:</b> Fire TV のリモコン、同じホームネットワーク上のスティックと PC、約 3 分。",
- "firetv.wiz.welcome_title": "LG CAST で FIRE TV を操作",
+ "firetv.wiz.welcome_title": "VISUALTV で FIRE TV を操作",
  "main.add_folder": "フォルダーを追加",
  "main.badge.direct": "直接",
  "main.badge.live": "ライブエンコード",

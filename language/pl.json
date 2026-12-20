@@ -490,7 +490,7 @@
  "firetv.wiz.title": "Konfiguracja Fire TV – VisualTV",
  "firetv.wiz.unauthorized": "👉 Znaleziono <b>%1</b> – teraz potwierdź na telewizorze pytanie <b>„Zezwolić na debugowanie USB?”</b> (zaznacz + OK).",
  "firetv.wiz.welcome_text": "VisualTV może zdalnie sterować Twoim stickiem Fire TV – z komputera i z telefonu: krzyżak, uruchamianie aplikacji, <b>wpisywanie tekstu w pole wyszukiwania</b>, podgląd na żywo. Rozpoznaje też, do którego telewizora podłączony jest stick.<br><br>Wymaga to jednorazowego ustawienia na sticku: <b>debugowania ADB</b>. Pozostaje ono włączone na stałe, także po ponownym uruchomieniu. Inne urządzenia muszą zostać wyraźnie zatwierdzone na telewizorze – to jest zabezpieczenie.<br><br><b>Potrzebujesz:</b> pilota Fire TV, sticka i komputera w tej samej sieci domowej, ok. 3 minut.",
- "firetv.wiz.welcome_title": "STEROWANIE FIRE TV Z LG CAST",
+ "firetv.wiz.welcome_title": "STEROWANIE FIRE TV Z VISUALTV",
  "main.add_folder": "Dodaj folder",
  "main.badge.direct": "BEZPOŚREDNIO",
  "main.badge.live": "KODOWANIE NA ŻYWO",

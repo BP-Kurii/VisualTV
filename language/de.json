@@ -490,7 +490,7 @@
  "firetv.wiz.title": "Fire TV einrichten – VisualTV",
  "firetv.wiz.unauthorized": "👉 <b>%1</b> gefunden – bitte jetzt am Fernseher die Frage <b>„USB-Debugging zulassen?“</b> bestätigen (Haken + OK).",
  "firetv.wiz.welcome_text": "VisualTV kann deinen Fire TV Stick fernsteuern – am PC und am Handy: Steuerkreuz, Apps starten, <b>Text ins Suchfeld tippen</b>, Live-Vorschau. Außerdem erkennt es, an welchem Fernseher der Stick steckt.<br><br>Dafür braucht es am Stick einmalig eine Einstellung: <b>ADB-Debugging</b>. Sie bleibt dauerhaft an, auch nach einem Neustart. Fremde Geräte müssen am Fernseher ausdrücklich zugelassen werden – das ist der Schutz.<br><br><b>Du brauchst:</b> die Fire-TV-Fernbedienung, Stick und PC im selben Heimnetz, etwa 3 Minuten.",
- "firetv.wiz.welcome_title": "FIRE TV MIT LG CAST STEUERN",
+ "firetv.wiz.welcome_title": "FIRE TV MIT VISUALTV STEUERN",
  "main.add_folder": "Ordner hinzufügen",
  "main.badge.direct": "DIREKT",
  "main.badge.live": "LIVE-ENCODING",

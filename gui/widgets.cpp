@@ -805,7 +805,7 @@ void TvScreen::paintEvent(QPaintEvent*) {
     QFont bf = font(); bf.setBold(true); bf.setPointSizeF(bf.pointSizeF() * 0.8); bf.setLetterSpacing(QFont::AbsoluteSpacing, 3);
     p.setFont(bf);
     p.setPen(t.textDim);
-    p.drawText(QRectF(body.left(), cy - 8, body.width(), 16), Qt::AlignCenter, QStringLiteral("LG·CAST"));
+    p.drawText(QRectF(body.left(), cy - 8, body.width(), 16), Qt::AlignCenter, QStringLiteral("VISUAL·TV"));
 }
 
 // --------------------------------------------------------------- Backdrop ---

@@ -78,8 +78,8 @@ void HttpServer::stop() {
         sh->dead = true;
         sh->cv.notify_all();
     }
-    // shared-stream producers touch this object: wait until they are gone
-    producers_cv_.wait_for(lk, std::chrono::seconds(5), [this] { return producers_ == 0; });
+    // shared-stream producers and connection threads touch this object: wait until they are gone
+    producers_cv_.wait_for(lk, std::chrono::seconds(5), [this] { return producers_ == 0 && handlers_ == 0; });
 }
 
 std::string HttpServer::add(const Plan& plan) {
@@ -105,6 +105,7 @@ void HttpServer::accept_loop() {
         {
             std::lock_guard<std::mutex> lk(mu_);
             clients_.insert(fd);
+            ++handlers_;
         }
         std::thread([this, fd] {
             handle(fd);
@@ -113,6 +114,9 @@ void HttpServer::accept_loop() {
                 clients_.erase(fd);
             }
             sock_close(fd);
+            std::lock_guard<std::mutex> lk(mu_);  // last access to this object (stop() waits for it)
+            --handlers_;
+            producers_cv_.notify_all();
         }).detach();
     }
 }

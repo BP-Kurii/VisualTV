@@ -490,7 +490,7 @@
  "firetv.wiz.title": "Configurar Fire TV – VisualTV",
  "firetv.wiz.unauthorized": "👉 <b>%1</b> encontrado – ahora confirma la pregunta <b>“¿Permitir la depuración USB?”</b> en el televisor (marcar + Aceptar).",
  "firetv.wiz.welcome_text": "VisualTV puede controlar a distancia tu Fire TV Stick – desde el PC y desde el teléfono: cruceta, abrir aplicaciones, <b>escribir texto en el campo de búsqueda</b>, vista previa en directo. También detecta a qué televisor está conectado el stick.<br><br>Para ello se necesita un ajuste único en el stick: la <b>depuración ADB</b>. Permanece activada de forma permanente, incluso tras un reinicio. Los demás dispositivos deben permitirse expresamente en el televisor – esa es la protección.<br><br><b>Necesitas:</b> el mando del Fire TV, el stick y el PC en la misma red doméstica, y unos 3 minutos.",
- "firetv.wiz.welcome_title": "CONTROLAR FIRE TV CON LG CAST",
+ "firetv.wiz.welcome_title": "CONTROLAR FIRE TV CON VISUALTV",
  "main.add_folder": "Añadir carpeta",
  "main.badge.direct": "DIRECTO",
  "main.badge.live": "CODIFICACIÓN EN DIRECTO",

@@ -80,6 +80,7 @@ private:
     void produce(std::shared_ptr<Shared> sh, std::vector<std::string> args, std::string key);
     std::map<std::string, std::shared_ptr<Shared>> shared_;
     int producers_ = 0;
+    int handlers_ = 0;   // running connection threads (stop() waits for them)
     std::condition_variable producers_cv_;
     std::string common_headers(const Plan& p) const;
 

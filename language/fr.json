@@ -490,7 +490,7 @@
  "firetv.wiz.title": "Configurer Fire TV – VisualTV",
  "firetv.wiz.unauthorized": "👉 <b>%1</b> trouvé – veuillez maintenant confirmer la question <b>« Autoriser le débogage USB ? »</b> sur la TV (cocher + OK).",
  "firetv.wiz.welcome_text": "VisualTV peut commander à distance votre clé Fire TV – sur le PC et sur le téléphone : pavé directionnel, lancement d'applis, <b>saisie de texte dans le champ de recherche</b>, aperçu en direct. Il détecte aussi sur quelle TV la clé est branchée.<br><br>Il faut pour cela un réglage unique sur la clé : le <b>débogage ADB</b>. Il reste activé en permanence, même après un redémarrage. Les autres appareils doivent être explicitement autorisés sur la TV – c'est la protection.<br><br><b>Il vous faut :</b> la télécommande Fire TV, la clé et le PC sur le même réseau domestique, environ 3 minutes.",
- "firetv.wiz.welcome_title": "COMMANDER FIRE TV AVEC LG CAST",
+ "firetv.wiz.welcome_title": "COMMANDER FIRE TV AVEC VISUALTV",
  "main.add_folder": "Ajouter un dossier",
  "main.badge.direct": "DIRECT",
  "main.badge.live": "ENCODAGE EN DIRECT",

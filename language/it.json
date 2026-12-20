@@ -490,7 +490,7 @@
  "firetv.wiz.title": "Configura Fire TV – VisualTV",
  "firetv.wiz.unauthorized": "👉 <b>%1</b> trovato – ora conferma la domanda <b>“Consentire il debug USB?”</b> sul TV (spunta + OK).",
  "firetv.wiz.welcome_text": "VisualTV può controllare a distanza il tuo stick Fire TV – dal PC e dal telefono: tasti direzionali, avvio di app, <b>inserimento di testo nel campo di ricerca</b>, anteprima live. Riconosce anche a quale TV è collegato lo stick.<br><br>Serve un'impostazione una tantum sullo stick: il <b>debug ADB</b>. Resta attivo in modo permanente, anche dopo un riavvio. Gli altri dispositivi devono essere consentiti esplicitamente sul TV – questa è la protezione.<br><br><b>Ti serve:</b> il telecomando del Fire TV, lo stick e il PC nella stessa rete domestica, circa 3 minuti.",
- "firetv.wiz.welcome_title": "CONTROLLA FIRE TV CON LG CAST",
+ "firetv.wiz.welcome_title": "CONTROLLA FIRE TV CON VISUALTV",
  "main.add_folder": "Aggiungi cartella",
  "main.badge.direct": "DIRETTO",
  "main.badge.live": "CODIFICA LIVE",

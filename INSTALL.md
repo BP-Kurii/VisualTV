@@ -4,6 +4,9 @@ VisualTV streamt Bilder, Videos, Musik (mit Visualisierungen), Internetradio, de
 einen Fernseher im Heimnetz. Dazu kommt die Fernbedienung für einen Fire TV Stick. Es gibt VisualTV für
 **Linux** und, noch in Erprobung, für **Windows**.
 
+Wie man VisualTV bedient, zeigt das [Handbuch mit Screenshots](handbuch/README.md) (in den Programmpaketen auch als
+`handbuch/Handbuch.html` für den Browser).
+
 ---
 
 ## 1 · Allgemein (gilt für beide)
@@ -45,14 +48,27 @@ Einstellungen und Cache liegen bei jedem Benutzer:
 
 Getestet unter Pop!_OS 24.04 (COSMIC); Ubuntu 24.04 und Debian-Abkömmlinge gehen genauso.
 
-**Installieren** (ohne root, nach `~/.local`):
+**Aus dem Quellcode installieren** (ohne root, nach `~/.local`):
 
 ```bash
 sudo apt install cmake g++ ffmpeg qt6-base-dev curl pulseaudio-utils fontconfig libpipewire-0.3-dev   # einmalig
 ./install.sh                  # baut, installiert, Autostart, startet im Tray
 ./install.sh --no-autostart   # ohne Autostart
-./install.sh --uninstall      # alles wieder entfernen
 ```
+
+**Aus dem fertigen Paket installieren** (kein Compiler nötig):
+
+```bash
+sudo apt install ffmpeg libqt6widgets6 libqt6network6 libqt6dbus6 libpipewire-0.3-0 curl pulseaudio-utils fontconfig
+unzip VisualTV-*-linux-x64.zip && cd VisualTV-*-linux-x64
+./install.sh
+```
+
+**Aktualisieren:** die neue Version genauso installieren. `install.sh` ersetzt die Programme und startet VisualTV neu;
+eine laufende Wiedergabe wird dabei beendet. Einstellungen bleiben erhalten.
+
+**Deinstallieren:** `./install.sh --uninstall`. Einstellungen (`~/.config/visualtv`), Cache (`~/.cache/visualtv`) und
+eigene Plugins (`~/.local/share/visualtv/plugins`) bleiben liegen und können von Hand gelöscht werden.
 
 **Optional**
 
@@ -90,8 +106,8 @@ sudo apt install libqrencode4        # QR-Code für die Handy-Fernbedienung
    Netzwerkfreigabe, die über ihre IP-Adresse angesprochen wird.)
 2. Entpacken, egal wohin (z. B. in den Download-Ordner). Qt und adb sind dabei, es muss nichts weiter installiert
    werden – auch kein Git, kein Python o. Ä.
-3. **Einmalig:** `zertifikat\zertifikat-installieren.cmd` doppelklicken und die Administrator-Abfrage bestätigen.
-   Damit vertraut der PC den Programmen von „Patrick Baumgartner (BlackPro)“. Das Zertifikat ist selbst
+3. **Einmalig** (nur bei signierten Paketen, Ordner `zertifikat`): `zertifikat\zertifikat-installieren.cmd`
+   doppelklicken und die Administrator-Abfrage bestätigen. Damit vertraut der PC den Programmen von „Patrick Baumgartner (BlackPro)“. Das Zertifikat ist selbst
    ausgestellt und gilt nur auf PCs, auf denen es so eingetragen wurde.
 4. **`installieren.cmd` doppelklicken.** Das kopiert VisualTV ohne Administratorrechte nach
    `%LOCALAPPDATA%\Programs\VisualTV`, legt Verknüpfungen im Startmenü und auf dem Desktop an und startet die App.
@@ -109,7 +125,12 @@ sudo apt install libqrencode4        # QR-Code für die Handy-Fernbedienung
    (`Win+R` → `shell:startup`).
 
 **Deinstallieren:** Startmenü › *VisualTV deinstallieren* (oder `deinstallieren.cmd`). Einstellungen in
-`%APPDATA%\visualtv` und FFmpeg in `%LOCALAPPDATA%\visualtv\ffmpeg` bleiben erhalten.
+`%APPDATA%\visualtv` und FFmpeg in `%LOCALAPPDATA%\visualtv\ffmpeg` bleiben erhalten; wer alles loswerden will, löscht
+diese Ordner von Hand. Wurde nichts installiert, genügt es, den entpackten Ordner zu löschen.
+
+**Aktualisieren:** neues ZIP entpacken und wieder `installieren.cmd` ausführen. Der alte Programmordner wird komplett
+ersetzt, Einstellungen bleiben erhalten. Eigene Plugins gehören deshalb nach `%APPDATA%\visualtv\plugins`, nicht in den
+Programmordner.
 
 **Wenn Windows den Start trotzdem verweigert** (blaues Fenster ohne „Trotzdem ausführen“): Das ist die
 **Intelligente App-Steuerung** von Windows 11. Sie lässt nur Programme mit einem Zertifikat einer offiziellen
@@ -128,12 +149,10 @@ ohne Neuinstallation von Windows nicht wieder einschalten. Die Alternative ist e
 | Miracast | 🚧 geplant: über den in Windows eingebauten Sender (`Win+K`) |
 | Handy-Ton per Bluetooth | 🚧 geplant (Windows als Bluetooth-Lautsprecher) |
 
-**Deinstallieren:** den Ordner löschen, dazu `%APPDATA%\visualtv` und `%LOCALAPPDATA%\visualtv`.
-
 ### Windows-Paket bauen (für Entwickler, auf Linux)
 
 ```bash
-sudo apt install g++-mingw-w64-x86-64-posix cmake qt6-base-dev python3-venv
+sudo apt install g++-mingw-w64-x86-64-posix cmake qt6-base-dev python3-venv python3-markdown
 TC=~/.local/share/lgcast-wintc; mkdir -p $TC && cd $TC
 python3 -m venv venv && ./venv/bin/pip install aqtinstall
 ./venv/bin/aqt install-qt windows desktop 6.4.2 win64_mingw --outputdir qt   # gleiche Version wie das Linux-Qt

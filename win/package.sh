@@ -93,6 +93,10 @@ cp README.md "$OUT/LIESMICH.md"
 cp LICENSE "$OUT/LICENSE.txt"
 cp NOTICE "$OUT/NOTICE.txt"
 [[ -f INSTALL.md ]] && cp INSTALL.md "$OUT/INSTALL.md"
+mkdir -p "$OUT/handbuch"
+cp -r handbuch/README.md handbuch/bilder "$OUT/handbuch/"
+python3 handbuch/make_html.py "$OUT/handbuch/Handbuch.html" || echo "== Handbuch.html fehlt (sudo apt install python3-markdown)" >&2
+sed -i 's#\.\./README\.md#../LIESMICH.md#g' "$OUT"/handbuch/README.md "$OUT"/handbuch/Handbuch.html 2>/dev/null || true   # its name here
 # install without admin rights: copy to %LOCALAPPDATA%\Programs, shortcuts, start (then the app sets up FFmpeg)
 cp win/installieren.cmd win/deinstallieren.cmd "$OUT/"
 printf '\xef\xbb\xbf' > "$OUT/install.ps1"   # UTF-8 BOM: Windows PowerShell 5 reads umlauts correctly

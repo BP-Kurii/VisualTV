@@ -1,16 +1,66 @@
 # VisualTV
 
-Bilder, Videos und Musik vom Linux-PC auf einen LG-Fernseher (DLNA/UPnP-Renderer, z. B. NetCast 4.0
-oder webOS) streamen – als Qt6-Tray-App mit Themes, Playlist und Medientasten-Unterstützung.
+Filme, Fotos, Musik, Internetradio, PC-Bildschirm und PC-Ton vom PC auf den Fernseher streamen – an jeden
+DLNA/UPnP-Fernseher im Heimnetz (entwickelt und getestet mit einem LG 55LA9659, NetCast 4.0). Musik läuft dabei als
+beat-reaktive Visualisierung mit 40 Effekten. VisualTV ist eine Qt6-Tray-App für **Linux** und, noch in Erprobung,
+für **Windows**.
+
+![Hauptfenster von VisualTV](handbuch/bilder/hauptfenster.jpg)
+
+- **📖 [Handbuch mit Screenshots](handbuch/README.md)** – Bedienung Schritt für Schritt
+- **💾 [Installationsanleitung](INSTALL.md)** – Linux und Windows ausführlich, Pakete selbst bauen
+
+**Das kann VisualTV**
+
+- Filme und Serien mit Tonspur-/Untertitelwahl, Kapiteln, Weiterschauen, Serien- und Nachtmodus
+- Musik mit 40 Visualisierungen, Überblenden, Karaoke und 3D für 3D-Fernseher
+- Fotos als Diashow im Takt der Musik
+- Internetradio, PC-Ton, Bildschirm spiegeln (Miracast/DLNA) und Handy-Ton per Bluetooth
+- mehrere Fernseher gleichzeitig und synchron
+- Handy als Fernbedienung, Fernbedienung für den Fire TV Stick
+- was der Fernseher nicht abspielen kann, wird live umgewandelt
+- Oberfläche in 8 Sprachen, erweiterbar mit Plugins
 
 ## Installation
 
+### Linux
+
+Getestet unter Pop!_OS 24.04; Ubuntu 24.04 und verwandte Distributionen gehen genauso. Installiert wird ohne root
+nach `~/.local`.
+
+**Aus dem Quellcode:**
+
 ```bash
-sudo apt install cmake g++ ffmpeg qt6-base-dev curl pulseaudio-utils fontconfig libpipewire-0.3-dev   # einmalig (auch Ubuntu)
-./install.sh                # baut, installiert nach ~/.local, Autostart, startet im Tray
-./install.sh --no-autostart
-./install.sh --uninstall
+sudo apt install cmake g++ ffmpeg qt6-base-dev curl pulseaudio-utils fontconfig libpipewire-0.3-dev   # einmalig
+./install.sh                  # baut, installiert, richtet Autostart ein, startet im Tray
+./install.sh --no-autostart   # ohne Autostart
 ```
+
+**Aus dem fertigen Paket** `VisualTV-<version>-linux-x64.zip` (kein Compiler nötig):
+
+```bash
+sudo apt install ffmpeg libqt6widgets6 libqt6network6 libqt6dbus6 libpipewire-0.3-0 curl pulseaudio-utils fontconfig
+unzip VisualTV-*-linux-x64.zip && cd VisualTV-*-linux-x64
+./install.sh
+```
+
+Optional: `adb` (Fire TV Stick), `libqrencode4` (QR-Code für das Handy). Firewall: `sudo ufw allow 52380/tcp`.
+Entfernen: `./install.sh --uninstall`.
+
+### Windows
+
+> **In Erprobung:** Die Windows-Version wird unter Linux gebaut und ist auf echtem Windows noch nicht durchgetestet.
+> Bildschirm spiegeln und Handy-Ton fehlen dort noch.
+
+Voraussetzung: Windows 10 (ab 1903) oder Windows 11, 64 Bit.
+
+1. Rechtsklick auf `VisualTV-<version>-windows-x64.zip` › *Eigenschaften* › **Zulassen** anhaken, dann entpacken.
+2. Falls der Ordner `zertifikat` enthalten ist: `zertifikat\zertifikat-installieren.cmd` doppelklicken und bestätigen.
+3. **`installieren.cmd`** doppelklicken (keine Administratorrechte nötig).
+4. Beim ersten Start **FFmpeg einrichten** lassen und in der Windows-Firewall **Private Netzwerke** zulassen.
+
+Entfernen: Startmenü › *VisualTV deinstallieren*. Meldet Windows einen blockierten Start, hilft die
+[ausführliche Anleitung](INSTALL.md#3--windows).
 
 ## Bedienung
 
@@ -254,7 +304,7 @@ eine neu eingeschaltete Visualisierung kommt gleich in die Effekt-Auswahl, eine 
 Fernseher übernimmt die Änderung beim nächsten Titel.
 
 Plugins selbst schreiben: Die Schnittstelle liegt in `sdk/`, die Anleitung `PLUGINS.md` dazu im Ordner `sdk/` der
-Programmpakete.
+Programmpakete und hier unter [docs/PLUGINS.md](docs/PLUGINS.md).
 
 ## Andere Fernseher (Gerätefähigkeiten)
 
@@ -509,9 +559,10 @@ visualtv plugins                 # gefundene Plugins, ihre Teile, Einstellungen 
   (`media`), HTTP-Server mit Range-Requests und ffmpeg-Live-Streams (`http_server`).
 - `gui/` – Qt6: `controller` (eigener Thread, Playlist-Logik), `mainwindow`, eigene Widgets
   (`widgets`: Filmstreifen-Zeitleiste, Retro-TV, Glow-Buttons, Lautstärke-Regler, animierter Hintergrund),
-  `theme` (5 Themes), `mpris` (Medientasten), `vizdialog`/`vizrunner` (Optionen + Live-Vorschau).
+  `theme` (Themes), `mpris` (Medientasten), `vizdialog`/`vizrunner` (Optionen + Live-Vorschau).
 - `src/viz/` – Visualisierung ohne Qt: `analyzer` (FFT/Beat), `canvas` (Software-Rendering),
   `effects`, `engine` (Wechsel + Überblendung), `viz_main` (`visualtv-viz`).
+- `handbuch/` – Handbuch mit Screenshots (`make_html.py` macht daraus `Handbuch.html` für die Release-Pakete).
 - `sdk/` – Plugin-Schnittstelle (C) und C++-Komfortschicht; `src/plugins` lädt Plugins, `plugins/` enthält
   die mitgelieferten, `gui/pluginui` den Plugins-Tab und die Plugin-Knöpfe im Hauptfenster.
 

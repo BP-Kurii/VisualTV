@@ -62,6 +62,9 @@ for w in "${WHAT[@]}"; do
         cp assets/visualtv.svg "$stage/$name/assets/"
         cp README.md INSTALL.md LICENSE NOTICE "$stage/$name/"
         cp -r extras "$stage/$name/"
+        mkdir -p "$stage/$name/handbuch"
+        cp -r handbuch/README.md handbuch/bilder "$stage/$name/handbuch/"
+        python3 handbuch/make_html.py "$stage/$name/handbuch/Handbuch.html" || echo "   (Handbuch.html fehlt: sudo apt install python3-markdown)"
         zipdir "$stage" "$name" "$DIST/$name.zip"
         rm -rf "$stage"
         made+=("$DIST/$name.zip")
