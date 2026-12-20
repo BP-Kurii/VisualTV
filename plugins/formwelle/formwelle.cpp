@@ -2,7 +2,7 @@
 // Copyright 2026 Patrick Baumgartner
 // Formwelle – shipped as a plugin (and the reference example for writing visualization plugins).
 // Like Dreamwave, but with shapes; see the comment on the class.
-#include "lgcast_sdk.hpp"
+#include "visualtv_sdk.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -299,7 +299,7 @@ public:
             bg_.beats = 8; bg_.hold = 3.f;  // the background changes half a cycle later than the wave
         }
     }
-    void render(Canvas& c, const LgAnalysis& a, const Palette& pal, double t, double dt, const View& v) {
+    void render(Canvas& c, const VtAnalysis& a, const Palette& pal, double t, double dt, const View& v) {
         const float fdt = float(dt), ft = float(t);
         if (v.primary() && dt > 0) {
             const bool drop = a.drop != 0;
@@ -359,8 +359,8 @@ public:
                 float nx = py[size_t(kn)] - py[size_t(kp)], ny = -(px[size_t(kn)] - px[size_t(kp)]);
                 const float nl = std::hypot(nx, ny) + 1e-6f;
                 nx /= nl; ny /= nl;
-                const int wi = (k * LG_WAVE / kN + e * 97) % LG_WAVE;
-                const float wv = (a.wave_l[size_t(wi)] + a.wave_r[size_t((wi + 1) % LG_WAVE)] + a.wave_l[size_t((wi + 2) % LG_WAVE)]) / 3.f;
+                const int wi = (k * VT_WAVE / kN + e * 97) % VT_WAVE;
+                const float wv = (a.wave_l[size_t(wi)] + a.wave_r[size_t((wi + 1) % VT_WAVE)] + a.wave_l[size_t((wi + 2) % VT_WAVE)]) / 3.f;
                 const float rip = std::sin(k * kTau * 6.f / kN + ft * 3.f + e) * band_lin(a, float(k) / kN) * 0.4f;
                 const float off = (wv * 0.75f + rip) * amp * (e == 0 ? 0.6f : 1.f);
                 const float x = cx + sh + (px[size_t(k)] + nx * off) * sc, y = cy - (py[size_t(k)] + ny * off) * sc;
@@ -372,22 +372,22 @@ public:
         }
         c.splat(cx + v.shift(-0.3f), cy, h_ * 0.1f, pal(ft * 0.07f + 0.5f) * (0.02f + 0.06f * pulse_));
         // spectrum glow dots at the bottom (as in Dreamwave)
-        for (int b = 0; b < LG_BANDS; b += 2) {
-            const float x = (b + 0.5f) / LG_BANDS * w_ + v.shift(0.3f);
-            c.splat(x, h_ - 20 * u - a.bands[b] * h_ * 0.1f, 5 * u, pal(float(b) / LG_BANDS) * (0.25f + a.bands[b]));
+        for (int b = 0; b < VT_BANDS; b += 2) {
+            const float x = (b + 0.5f) / VT_BANDS * w_ + v.shift(0.3f);
+            c.splat(x, h_ - 20 * u - a.bands[b] * h_ * 0.1f, 5 * u, pal(float(b) / VT_BANDS) * (0.25f + a.bands[b]));
         }
     }
 };
 
-const LgVisualization kShapewave = visualization<Shapewave>(
+const VtVisualization kShapewave = visualization<Shapewave>(
     "shapewave", "Formwelle",
     "Wie Traumwelle, aber mit Formen: Herz, Flasche, Plus, Dollar, Pik, Stern … – vorne eine Form als zitternde Welle, "
     "dahinter eine zweite; sie fließen zeitversetzt in die nächste, der Bass lässt die Bildränder aufleuchten");
-const LgExtension kExt[] = {extension(LG_EXT_VISUALIZATION, &kShapewave)};
+const VtExtension kExt[] = {extension(VT_EXT_VISUALIZATION, &kShapewave)};
 
 }  // namespace
 
-LGSDK_PLUGIN(plugin_info("de.lgcast.formwelle", "Formwelle", kExt)
+VTSDK_PLUGIN(plugin_info("de.visualtv.formwelle", "Formwelle", kExt)
                  .version("1.0")
                  .author("Patrick Baumgartner")
                  .released("2026-11-07")

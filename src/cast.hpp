@@ -8,7 +8,7 @@
 #include <string>
 #include <vector>
 
-namespace lgcast {
+namespace visualtv {
 
 // Registers `plan` with the server and tells the TV to play it.
 // For live streams `offset` starts the stream at that position (seconds).
@@ -31,4 +31,4 @@ constexpr int kDefaultPort = 52380;
 // Message when a TV accepted the item but never fetched it from our server (firewall, VPN, other subnet).
 std::string fetch_problem_hint(const std::string& tv_name, const std::string& pc_ip, int port);
 
-}  // namespace lgcast
+}  // namespace visualtv

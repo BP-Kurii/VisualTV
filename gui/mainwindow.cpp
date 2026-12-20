@@ -85,7 +85,7 @@ QImage grabFrame(const QString& path, double t, int width) {
                              "scale=" + std::to_string(width) + ":-2", "-f", "image2pipe", "-c:v", "mjpeg", "-q:v", "4",
                              "pipe:1"});
     std::string out;
-    lgcast::run_capture(args, out);
+    visualtv::run_capture(args, out);
     return QImage::fromData(reinterpret_cast<const uchar*>(out.data()), int(out.size()));
 }
 
@@ -102,7 +102,7 @@ void MainWindow::call(F f) {
 }
 
 MainWindow::MainWindow(Controller* controller, bool startHidden) : ctrl_(controller), startHidden_(startHidden) {
-    setWindowTitle(QStringLiteral("LG Cast"));
+    setWindowTitle(QStringLiteral("VisualTV"));
     setWindowIcon(makeAppIcon());
     setAcceptDrops(true);
     resize(1180, 760);
@@ -187,7 +187,7 @@ MainWindow::MainWindow(Controller* controller, bool startHidden) : ctrl_(control
         int k = 0;
         double local = t;
         if (vizFiles_.size() > 1 && d.size() == size_t(vizFiles_.size())) {
-            auto st = lgcast::session_starts(d, vizXf_, vizSs_);
+            auto st = visualtv::session_starts(d, vizXf_, vizSs_);
             for (int i = 1; i < vizFiles_.size(); ++i)
                 if (st[size_t(i)] <= T) k = i;
             local = T - st[size_t(k)] + (k == 0 ? vizSs_ : 0.0);
@@ -225,7 +225,7 @@ MainWindow::MainWindow(Controller* controller, bool startHidden) : ctrl_(control
     connect(phone_, &PhoneRemote::powerRequested, this, [this] { call([c = ctrl_] { c->powerToggle(); }); });
     connect(phone_, &PhoneRemote::screenRequested, this, [this] { mirrorScreen(); });
     connect(phone_, &PhoneRemote::stopRequested, this, &MainWindow::stopAll);
-    if (lgcast::pc_sound_mute_supported()) std::thread(lgcast::pc_sound_restore).detach();  // muted by a crash?
+    if (visualtv::pc_sound_mute_supported()) std::thread(visualtv::pc_sound_restore).detach();  // muted by a crash?
     // Fire TV stick (ADB) – also for the phone remote
     ftv_ = new FireTvClient(this);
     auto pushFtv = [this] { updateFireTvForTv(false); };
@@ -251,7 +251,7 @@ MainWindow::MainWindow(Controller* controller, bool startHidden) : ctrl_(control
     phoneAudio_ = new PhoneAudio(this);
     connect(phoneAudio_, &PhoneAudio::message, this, &MainWindow::onMessage);
     // automatic start: when the phone plays (also retried – e.g. the TV wasn't found yet at program start),
-    // unless the user stopped it or something else from LG Cast is playing
+    // unless the user stopped it or something else from VisualTV is playing
     auto autoStart = [this] {
         if (!phoneAudio_->active() || phoneSuppressed_ || !AppSettings::load().phoneAutoTv) return;
         if (currentPath_ == QLatin1String("phone:") && (state_ == QLatin1String("PLAYING") || state_ == QLatin1String("LOADING"))) return;
@@ -296,7 +296,7 @@ void MainWindow::setPcRenderer(bool on) {
     }
     // on the network interface that leads to the TV (the stream's address is chosen per device anyway)
     const QString tvIp = QUrl(tvBox_->currentData().toString()).host();
-    QString ip = QString::fromStdString(lgcast::local_ip_for(tvIp.isEmpty() ? std::string("192.168.0.1") : tvIp.toStdString()));
+    QString ip = QString::fromStdString(visualtv::local_ip_for(tvIp.isEmpty() ? std::string("192.168.0.1") : tvIp.toStdString()));
     QString iface;
     for (const QNetworkInterface& ni : QNetworkInterface::allInterfaces())
         for (const QNetworkAddressEntry& e : ni.addressEntries())
@@ -310,7 +310,7 @@ void MainWindow::setPcRenderer(bool on) {
     const int port = 49495;
     pcRenderer_ = new QProcess(this);
     pcRenderer_->setProcessChannelMode(QProcess::ForwardedChannels);
-    const QString uuid = QUuid::createUuidV5(QUuid(), QStringLiteral("lgcast-pc-") + QSysInfo::machineHostName()).toString(QUuid::WithoutBraces);
+    const QString uuid = QUuid::createUuidV5(QUuid(), QStringLiteral("visualtv-pc-") + QSysInfo::machineHostName()).toString(QUuid::WithoutBraces);
     connect(pcRenderer_, &QProcess::finished, this, [this] {
         if (quitting_ || !pcBtn_) return;
         onMessage(T("main.pc_renderer.ended"), true);
@@ -369,7 +369,7 @@ void MainWindow::buildUi() {
 
     // header
     auto* header = new QHBoxLayout;
-    header->addWidget(new GradientTitle(QStringLiteral("LG Cast"), root));
+    header->addWidget(new GradientTitle(QStringLiteral("VisualTV"), root));
     header->addStretch();
     header->addWidget(label(T("main.header.tv"), "dim", root));
     tvBox_ = new QComboBox(root);
@@ -659,7 +659,7 @@ void MainWindow::buildTray() {
         return;
     }
     tray_ = new QSystemTrayIcon(makeAppIcon(), this);
-    tray_->setToolTip(QStringLiteral("LG Cast"));
+    tray_->setToolTip(QStringLiteral("VisualTV"));
     trayMenu_ = new QMenu(this);
     trayMenu_->addAction(T("main.tray.open"), this, &MainWindow::showAndRaise);
     trayMenu_->addSeparator();
@@ -756,7 +756,7 @@ void MainWindow::quitApp() {
     }
     QSettings().setValue("ui/geometry", saveGeometry());
     QMetaObject::invokeMethod(ctrl_, [c = ctrl_] { c->shutdown(); }, Qt::BlockingQueuedConnection);
-    lgcast::pc_sound_restore();  // Windows: PC sound back on, in case it is still muted
+    visualtv::pc_sound_restore();  // Windows: PC sound back on, in case it is still muted
     qApp->quit();
 }
 
@@ -786,7 +786,7 @@ void MainWindow::applySettings(const AppSettings& st) {
         c->setResumeEnabled(st.resume);
         c->setPhotoCaptions(st.photoCaptions, st.placesOnline);
         c->setScreenAudio(st.screenAudio);
-        lgcast::set_pc_sound_mute(st.pcMute);
+        visualtv::set_pc_sound_mute(st.pcMute);
         c->setSubtitleStyle(st.subSize, st.subPos, st.subAuto);
         c->setNightMode(st.night);
     });
@@ -820,7 +820,7 @@ void MainWindow::askPairCode(const QString& name, const QString& ip) {
 bool MainWindow::applyPluginLists() {
     QStringList before;
     for (const auto& e : vizEffects()) before << e.id;
-    lgcast::viz::reload_effects();
+    visualtv::viz::reload_effects();
     ThemeManager::instance().reloadPlugins();
     QStringList after, added;
     for (const auto& e : vizEffects()) after << e.id;
@@ -933,9 +933,9 @@ void MainWindow::onPlaylist(const QStringList& files, int current) {
     int scroll = list_->verticalScrollBar() ? list_->verticalScrollBar()->value() : 0;
     list_->clear();
     for (int i = 0; i < files.size(); ++i) {
-        auto* it = new QListWidgetItem(QString::fromStdString(lgcast::display_name(files[i].toStdString())));
+        auto* it = new QListWidgetItem(QString::fromStdString(visualtv::display_name(files[i].toStdString())));
         it->setData(PlaylistDelegate::PathRole, files[i]);
-        it->setData(PlaylistDelegate::KindRole, int(lgcast::guess_kind(files[i].toStdString())));
+        it->setData(PlaylistDelegate::KindRole, int(visualtv::guess_kind(files[i].toStdString())));
         it->setData(PlaylistDelegate::CurrentRole, i == current);
         if (auto [rp, rd] = resume::get(files[i]); rp > 0 && rd > 0)  // Weiterschauen: how far it was watched
             it->setData(PlaylistDelegate::ResumeRole, rp / rd);
@@ -948,8 +948,8 @@ void MainWindow::onPlaylist(const QStringList& files, int current) {
 
 void MainWindow::onResumeOffer(int index, const QString& path, double position, double duration) {
     if (resumeBox_) resumeBox_->close();
-    const QString name = QString::fromStdString(lgcast::display_name(path.toStdString()));
-    const QString at = QString::fromStdString(lgcast::fmt_time(position));
+    const QString name = QString::fromStdString(visualtv::display_name(path.toStdString()));
+    const QString at = QString::fromStdString(visualtv::fmt_time(position));
     auto* box = new QMessageBox(this);
     resumeBox_ = box;
     box->setAttribute(Qt::WA_DeleteOnClose);
@@ -957,7 +957,7 @@ void MainWindow::onResumeOffer(int index, const QString& path, double position, 
     box->setWindowTitle(T("main.resume.title"));
     box->setText(QStringLiteral("<b>%1</b>").arg(name.toHtmlEscaped()));
     box->setInformativeText(duration > 0 ? T("main.resume.at_of")
-                                               .arg(at, QString::fromStdString(lgcast::fmt_time(duration)))
+                                               .arg(at, QString::fromStdString(visualtv::fmt_time(duration)))
                                                .arg(int(position / duration * 100))
                                          : T("main.resume.at").arg(at));
     auto* cont = box->addButton(QString(), QMessageBox::AcceptRole);
@@ -988,9 +988,9 @@ void MainWindow::onResumeOffer(int index, const QString& path, double position, 
 
 void MainWindow::onNowPlaying(const QString& path, const QString& info, int kind, int mode, double duration) {
     if (miracast_ && miracast_->state() != QProcess::NotRunning) miracast_->terminate();  // something else plays now
-    QString title = QString::fromStdString(lgcast::display_name(path.toStdString()));
-    const bool live = mode >= int(lgcast::Mode::Remux);
-    const bool viz = mode == int(lgcast::Mode::Visualize);
+    QString title = QString::fromStdString(visualtv::display_name(path.toStdString()));
+    const bool live = mode >= int(visualtv::Mode::Remux);
+    const bool viz = mode == int(visualtv::Mode::Visualize);
     nowTitle_->setText(title);
     nowInfo_->setText(info);
     tv_->setBadge(viz ? T("main.badge.viz") : live ? T("main.badge.live") : T("main.badge.direct"), live);
@@ -1003,11 +1003,11 @@ void MainWindow::onNowPlaying(const QString& path, const QString& info, int kind
     timeline_->setLive(live);
     if (tray_) tray_->setToolTip(T("main.tray.tip_playing").arg(title));
     // internet radio: follow the stream's titles
-    if (lgcast::is_live_source(path.toStdString()) && path.startsWith(QLatin1String("http"), Qt::CaseInsensitive)) {
+    if (visualtv::is_live_source(path.toStdString()) && path.startsWith(QLatin1String("http"), Qt::CaseInsensitive)) {
         if (!icy_ || icyPath_ != path) {
             station_ = title;
             icyPath_ = path;
-            icy_ = std::make_unique<lgcast::IcyWatcher>();
+            icy_ = std::make_unique<visualtv::IcyWatcher>();
             icy_->start(path.toStdString(), [this](const std::string& t) {
                 const QString q = QString::fromStdString(t);
                 QMetaObject::invokeMethod(this, [this, q] { onStreamTitle(q); });
@@ -1025,13 +1025,13 @@ void MainWindow::onNowPlaying(const QString& path, const QString& info, int kind
         if (phone_) phone_->setPreview(QImage());
         timeline_->clearFrames();
         mpris_->setTrack(title, path, kind == 0 ? -1 : duration, QString());
-        if (!viz && !lgcast::is_live_source(path.toStdString())) startPreviews(path, kind, duration);
+        if (!viz && !visualtv::is_live_source(path.toStdString())) startPreviews(path, kind, duration);
     }
 }
 
 void MainWindow::onStreamTitle(const QString& streamTitle) {
     if (!icy_) return;
-    const auto [artist, song] = lgcast::split_artist_title(streamTitle.toStdString());
+    const auto [artist, song] = visualtv::split_artist_title(streamTitle.toStdString());
     const QString shown = artist.empty() ? QString::fromStdString(song)
                                          : QString::fromStdString(artist) + QStringLiteral(" – ") + QString::fromStdString(song);
     nowTitle_->setText(shown);
@@ -1043,7 +1043,7 @@ void MainWindow::onStreamTitle(const QString& streamTitle) {
     const bool online = VizConfig::load().songInfoOnline;
     const QString path = icyPath_;
     std::thread([this, artist = artist, song = song, online, shown, path, station = station_] {
-        const auto info = lgcast::song_info(artist, song, online);
+        const auto info = visualtv::song_info(artist, song, online);
         if (!info) return;
         QStringList parts{station};
         if (!info->album.empty()) parts << QString::fromStdString(info->album) + (info->year ? QStringLiteral(" (%1)").arg(info->year) : QString());
@@ -1058,7 +1058,7 @@ void MainWindow::onStreamTitle(const QString& streamTitle) {
 
 void MainWindow::startPreviews(const QString& path, int kind, double duration) {
     int gen = ++previewGen_;
-    QString artDir = QString::fromStdString(lgcast::cache_dir()) + QStringLiteral("/thumbs");
+    QString artDir = QString::fromStdString(visualtv::cache_dir()) + QStringLiteral("/thumbs");
     QDir().mkpath(artDir);
     QString art = artDir + "/" + QString::fromLatin1(QCryptographicHash::hash(path.toUtf8(), QCryptographicHash::Md5).toHex()) + ".jpg";
     std::thread([this, gen, path, kind, duration, art] {
@@ -1070,7 +1070,7 @@ void MainWindow::startPreviews(const QString& path, int kind, double duration) {
             if (gen != previewGen_) return;
             tv_->setThumbnail(thumb);
             if (phone_) phone_->setPreview(thumb);
-            if (!thumb.isNull()) mpris_->setTrack(QString::fromStdString(lgcast::display_name(path.toStdString())), path, kind == 0 ? -1 : duration, art);
+            if (!thumb.isNull()) mpris_->setTrack(QString::fromStdString(visualtv::display_name(path.toStdString())), path, kind == 0 ? -1 : duration, art);
         }, Qt::QueuedConnection);
         if (kind != 1 || duration <= 0) return;
         for (int i = 0; i < FilmTimeline::kFrames && gen == previewGen_; ++i) {
@@ -1126,7 +1126,7 @@ void MainWindow::onStatus(const QString& state, double pos, double dur, int volu
 void MainWindow::onMessage(const QString& text, bool error) {
     statusLine_->setText((error ? QStringLiteral("⚠  ") : QStringLiteral("●  ")) + text);
     statusLine_->setStyleSheet(error ? QStringLiteral("color:#ff5c7a;") : QString());
-    if (error && tray_ && !isVisible()) tray_->showMessage(QStringLiteral("LG Cast"), text, QSystemTrayIcon::Warning, 5000);
+    if (error && tray_ && !isVisible()) tray_->showMessage(QStringLiteral("VisualTV"), text, QSystemTrayIcon::Warning, 5000);
 }
 
 // -------------------------------------------------------- visualizations ---
@@ -1134,7 +1134,7 @@ void MainWindow::onMessage(const QString& text, bool error) {
 QStringList MainWindow::audioFiles() const {
     QStringList out;
     for (const QString& f : files_)
-        if (lgcast::guess_kind(f.toStdString()) == lgcast::Kind::Audio) out << f;
+        if (visualtv::guess_kind(f.toStdString()) == visualtv::Kind::Audio) out << f;
     return out;
 }
 
@@ -1200,9 +1200,9 @@ void MainWindow::savePlaylist() {
     ts << "#EXTM3U\n";
     for (const QString& file : files_) {
         const std::string e = file.toStdString();
-        const bool live = lgcast::is_live_source(e);
-        ts << "#EXTINF:-1," << (live ? QString::fromStdString(lgcast::display_name(e)) : QFileInfo(file).completeBaseName()) << "\n"
-           << (live ? QString::fromStdString(lgcast::live_url(e)) : file) << "\n";
+        const bool live = visualtv::is_live_source(e);
+        ts << "#EXTINF:-1," << (live ? QString::fromStdString(visualtv::display_name(e)) : QFileInfo(file).completeBaseName()) << "\n"
+           << (live ? QString::fromStdString(visualtv::live_url(e)) : file) << "\n";
     }
     onMessage(T("main.msg.saved").arg(QFileInfo(path).fileName()), false);
 }
@@ -1302,7 +1302,7 @@ void MainWindow::stopAll() {
 
 // The desktop asks once which screen may be shared; afterwards the permission is remembered.
 void MainWindow::withScreenPermission(const std::function<void()>& then) {
-    const QString token = QString::fromStdString(lgcast::config_dir()) + QStringLiteral("/screencast.token");
+    const QString token = QString::fromStdString(visualtv::config_dir()) + QStringLiteral("/screencast.token");
     if (QFile::exists(token)) {
         then();
         return;
@@ -1314,7 +1314,7 @@ void MainWindow::withScreenPermission(const std::function<void()>& then) {
         if (code == 0) then();
         else onMessage(T("main.msg.no_screen_permission"), true);
     });
-    proc->start(QCoreApplication::applicationDirPath() + QStringLiteral("/lgcast-capture"), {QStringLiteral("--setup")});
+    proc->start(QCoreApplication::applicationDirPath() + QStringLiteral("/visualtv-capture"), {QStringLiteral("--setup")});
 }
 
 void MainWindow::mirrorScreen(int audio) {
@@ -1369,7 +1369,7 @@ void MainWindow::startMiracast(bool withSound, bool fallbackToDlna) {
                 onMessage(T("main.miracast.mirroring"), false);
             } else {
                 onMessage(T("main.miracast.status").arg(st), false);
-                if (st.contains(T("capture.miracast.connecting"))  /* lgcast-miracast uses the same language */ && tray_ && !isVisible())
+                if (st.contains(T("capture.miracast.connecting"))  /* visualtv-miracast uses the same language */ && tray_ && !isVisible())
                     tray_->showMessage(T("main.mirror"), T("main.miracast.confirm_on_tv"),
                                        QSystemTrayIcon::Information, 8000);
             }
@@ -1391,7 +1391,7 @@ void MainWindow::startMiracast(bool withSound, bool fallbackToDlna) {
         }
     });
     const AppSettings st = AppSettings::load();
-    miracast_->start(QCoreApplication::applicationDirPath() + QStringLiteral("/lgcast-miracast"),
+    miracast_->start(QCoreApplication::applicationDirPath() + QStringLiteral("/visualtv-miracast"),
                      {QStringLiteral("--name"), tvName, QStringLiteral("--audio"), withSound ? QStringLiteral("1") : QStringLiteral("0"),
                       QStringLiteral("--encoder"), st.encoder, QStringLiteral("--find-seconds"),
                       fallbackToDlna ? QStringLiteral("12") : QStringLiteral("30")});
@@ -1412,8 +1412,8 @@ void MainWindow::loadPlaylist() {
         QString line = ts.readLine().trimmed();
         if (line.startsWith(QLatin1String("#EXTINF"))) extName = line.section(',', 1).trimmed();
         if (line.isEmpty() || line.startsWith('#')) continue;
-        if (lgcast::is_live_source(line.toStdString())) {
-            files << QString::fromStdString(lgcast::make_live_entry(line.toStdString(), extName.toStdString()));
+        if (visualtv::is_live_source(line.toStdString())) {
+            files << QString::fromStdString(visualtv::make_live_entry(line.toStdString(), extName.toStdString()));
         } else {
             if (line.startsWith(QLatin1String("file://"))) line = QUrl(line).toLocalFile();
             files << (QFileInfo(line).isAbsolute() ? line : base.absoluteFilePath(line));

@@ -8,7 +8,7 @@
 #include <string>
 #include <vector>
 
-namespace lgcast {
+namespace visualtv {
 
 // Keeps several TVs that play the same stream in step.
 //
@@ -37,4 +37,4 @@ void forget_play_times();  // the user paused or jumped: the next sync measures 
 SyncReport sync_group(const std::vector<DeviceInfo>& tvs, double tolerance = 0.12, int max_rounds = 4,
                       const std::atomic<bool>* cancel = nullptr);
 
-}  // namespace lgcast
+}  // namespace visualtv

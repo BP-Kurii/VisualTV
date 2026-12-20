@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 Patrick Baumgartner
 #pragma once
-// Hand-painted, theme-aware widgets for the lgcast GUI.
+// Hand-painted, theme-aware widgets for the visualtv GUI.
 #include <QAbstractButton>
 #include <QListWidget>
 #include <QImage>

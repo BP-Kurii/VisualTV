@@ -17,7 +17,7 @@
 #include <cstdlib>
 #include <vector>
 
-namespace lgcast::viz::fx {
+namespace visualtv::viz::fx {
 
 namespace {
 
@@ -288,7 +288,7 @@ public:
         for (int i = 0; i < 160; ++i) stars_.push_back({frand(0, 1), frand(0, 0.62f), frand(0, 1)});
         embers_.clear();
         beast_ = int(frand(0, 1.99f));
-        if (const char* f = std::getenv("LGCAST_BEAST"); f && *f) beast_ = std::clamp(std::atoi(f), 0, 1);  // calibration aid
+        if (const char* f = std::getenv("VISUALTV_BEAST"); f && *f) beast_ = std::clamp(std::atoi(f), 0, 1);  // calibration aid
     }
 
     void render(Canvas& c, const Analysis& a, const Palette& pal, double t, double dt, const View& v) override {
@@ -517,4 +517,4 @@ public:
 
 std::unique_ptr<Effect> make_firebeasts() { return std::make_unique<FireBeasts>(); }
 
-}  // namespace lgcast::viz::fx
+}  // namespace visualtv::viz::fx

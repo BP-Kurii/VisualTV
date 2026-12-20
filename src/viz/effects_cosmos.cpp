@@ -8,7 +8,7 @@
 #include <cmath>
 #include <vector>
 
-namespace lgcast::viz::fx {
+namespace visualtv::viz::fx {
 
 namespace {
 
@@ -415,4 +415,4 @@ public:
 
 std::unique_ptr<Effect> make_solarsystem() { return std::make_unique<SolarSystem>(); }
 
-}  // namespace lgcast::viz::fx
+}  // namespace visualtv::viz::fx

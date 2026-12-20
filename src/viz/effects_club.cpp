@@ -13,7 +13,7 @@
 #include <cmath>
 #include <vector>
 
-namespace lgcast::viz::fx {
+namespace visualtv::viz::fx {
 
 namespace {
 
@@ -747,4 +747,4 @@ public:
 std::unique_ptr<Effect> make_disco() { return std::make_unique<Disco>(); }
 std::unique_ptr<Effect> make_coderain() { return std::make_unique<CodeRain>(); }
 
-}  // namespace lgcast::viz::fx
+}  // namespace visualtv::viz::fx

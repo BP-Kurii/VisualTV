@@ -5,11 +5,11 @@
 
 #include <vector>
 
-namespace lgcast::viz {
+namespace visualtv::viz {
 
 // Fill the drawing functions of the plugin host table (idempotent).
 void install_viz_host();
 // Enabled plugin visualizations whose ids don't clash with `builtin`.
 std::vector<EffectInfo> plugin_effects(const std::vector<EffectInfo>& builtin);
 
-}  // namespace lgcast::viz
+}  // namespace visualtv::viz

@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 Patrick Baumgartner
 // Windows counterpart of mpris.cpp: the keyboard's media keys (play/pause, stop, next, previous) control
-// LG Cast while it plays something. Registered as global hotkeys only during playback, so other players
-// get their keys back as soon as LG Cast stops.
+// VisualTV while it plays something. Registered as global hotkeys only during playback, so other players
+// get their keys back as soon as VisualTV stops.
 #include "mpris.hpp"
 
 #include <QAbstractNativeEventFilter>

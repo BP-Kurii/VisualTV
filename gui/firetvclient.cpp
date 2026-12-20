@@ -12,7 +12,7 @@
 #include <QMetaObject>
 #include <QSettings>
 
-using namespace lgcast;
+using namespace visualtv;
 
 FireTvClient::FireTvClient(QObject* parent) : QObject(parent) {
     ip_ = QSettings().value("firetv/ip").toString();

@@ -17,7 +17,7 @@
 #include <io.h>
 #endif
 
-using namespace lgcast::viz;
+using namespace visualtv::viz;
 
 namespace {
 // Endless synthetic groove: kick on every beat (120 bpm), off-beat hi-hat, slow pad.
@@ -73,7 +73,7 @@ void VizRunner::rebuild() {
     es.palette = cfg_.palette.toStdString();
     es.accent1 = toRgb(a1_);
     es.accent2 = toRgb(a2_);
-    es.seed = stable_hash(file_.toStdString());  // same as lgcast-viz --input <file>
+    es.seed = stable_hash(file_.toStdString());  // same as visualtv-viz --input <file>
     if (cfg_.drops)
         for (const auto& d : cfg_.dropStyles) es.drops.push_back(d.toStdString());
     es.show_title = cfg_.title;
@@ -105,11 +105,11 @@ void VizRunner::startSession(const QStringList& files, const QList<double>& dura
     if (!files.value(0).isEmpty() && files.value(0) != QLatin1String("silence")) {  // like the TV: title, cover, cover colours, lyrics per song
         std::vector<double> d(durations.begin(), durations.end());
         std::vector<double> st = (files.size() > 1 && d.size() == size_t(files.size()))
-                                     ? lgcast::session_starts(d, crossfade, ss)
+                                     ? visualtv::session_starts(d, crossfade, ss)
                                      : std::vector<double>{0.0};
         for (int i = 0; i < files.size() && size_t(i) < st.size(); ++i)
-            if (lgcast::is_live_source(files[i].toStdString()))
-                engine_->add_track(startTime, files[i].toStdString(), 0, lgcast::display_name(files[i].toStdString()));
+            if (visualtv::is_live_source(files[i].toStdString()))
+                engine_->add_track(startTime, files[i].toStdString(), 0, visualtv::display_name(files[i].toStdString()));
             else {
                 engine_->add_track(startTime + st[size_t(i)], files[i].toStdString(), i == 0 ? ss : 0.0);
                 auto pm = std::make_shared<PendingMap>();
@@ -117,8 +117,8 @@ void VizRunner::startSession(const QStringList& files, const QList<double>& dura
                 pm->offset = i == 0 ? ss : 0.0;
                 pendingMaps_.push_back(pm);
                 std::thread([pm, path = files[i].toStdString()] {  // detached: a new start just drops the result
-                    if (auto f = lgcast::viz::song_features(path))
-                        pm->map = std::make_shared<const lgcast::viz::SongMap>(lgcast::viz::segment(*f, 0, true));
+                    if (auto f = visualtv::viz::song_features(path))
+                        pm->map = std::make_shared<const visualtv::viz::SongMap>(visualtv::viz::segment(*f, 0, true));
                     pm->ready = true;
                 }).detach();
             }
@@ -129,22 +129,22 @@ void VizRunner::startSession(const QStringList& files, const QList<double>& dura
         std::vector<std::string> f;
         std::vector<double> d(durations.begin(), durations.end());
         for (const auto& x : files) f.push_back(x.toStdString());
-        auto sa = lgcast::session_decoder_args(f, d, crossfade, ss);
+        auto sa = visualtv::session_decoder_args(f, d, crossfade, ss);
         args.insert(args.end(), sa.begin(), sa.end());
         args.insert(args.end(), {"-map", "[mix]"});
     } else if (files.value(0).isEmpty()) {
         args.insert(args.end(), {"-f", "lavfi", "-i", kDemoBeat});
     } else if (files.value(0) == QLatin1String("silence")) {  // slideshow without music, like the TV stream
         args.insert(args.end(), {"-f", "lavfi", "-i", "anullsrc=r=44100:cl=stereo"});
-    } else if (lgcast::is_live_source(files.value(0).toStdString())) {  // radio / PC sound: own live connection
-        auto in = lgcast::live_input_args(files.value(0).toStdString());
+    } else if (visualtv::is_live_source(files.value(0).toStdString())) {  // radio / PC sound: own live connection
+        auto in = visualtv::live_input_args(files.value(0).toStdString());
         args.insert(args.end(), in.begin(), in.end());
     } else {
         if (ss > 0) args.insert(args.end(), {"-ss", std::to_string(ss)});
         args.insert(args.end(), {"-i", files.value(0).toStdString()});
     }
     args.insert(args.end(), {"-vn", "-f", "f32le", "-ac", "2", "-ar", "44100", "pipe:1"});
-    pid_ = lgcast::spawn_reader(args, fd_, lgcast::cache_dir() + "/ffmpeg.log");
+    pid_ = visualtv::spawn_reader(args, fd_, visualtv::cache_dir() + "/ffmpeg.log");
     if (pid_ <= 0) return;
 #ifndef _WIN32
     fcntl(fd_, F_SETFL, fcntl(fd_, F_GETFL) | O_NONBLOCK);
@@ -197,8 +197,8 @@ void VizRunner::stop() {
     if (fd_ >= 0) ::close(fd_);
     fd_ = -1;
     if (pid_ > 0) {
-        lgcast::terminate_process(pid_);
-        lgcast::wait_process(pid_);
+        visualtv::terminate_process(pid_);
+        visualtv::wait_process(pid_);
     }
     pid_ = -1;
 }

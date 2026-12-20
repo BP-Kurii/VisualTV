@@ -5,7 +5,7 @@
 #include "net.hpp"
 #include "util.hpp"
 
-namespace lgcast {
+namespace visualtv {
 
 Renderer::Result Renderer::action(Service svc, const std::string& name,
                                   const std::vector<std::pair<std::string, std::string>>& args) {
@@ -104,4 +104,4 @@ Renderer::Result Renderer::set_mute(bool m) {
                   {{"InstanceID", "0"}, {"Channel", "Master"}, {"DesiredMute", m ? "1" : "0"}});
 }
 
-}  // namespace lgcast
+}  // namespace visualtv

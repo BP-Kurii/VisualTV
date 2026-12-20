@@ -5,7 +5,7 @@
 #include <optional>
 #include <string>
 
-namespace lgcast {
+namespace visualtv {
 
 struct ExifInfo {
     int orientation = 1;       // 1 = upright; 2–8 = mirrored/rotated (EXIF tag 0x0112)
@@ -16,10 +16,10 @@ struct ExifInfo {
 std::optional<ExifInfo> read_exif(const std::string& path);  // nullopt: no JPEG/EXIF
 
 std::string german_date(const std::string& exif_datetime);  // "12. Mai 2023"
-// "Malcesine, Italien" via OpenStreetMap Nominatim (cached in ~/.cache/lgcast/places.tsv, ≤ 1 request/s);
+// "Malcesine, Italien" via OpenStreetMap Nominatim (cached in ~/.cache/visualtv/places.tsv, ≤ 1 request/s);
 // offline: only the cache. "" if unknown.
 std::string place_name(double lat, double lon, bool online);
 // "12. Mai 2023 · Malcesine, Italien" (parts that are missing are left out)
 std::string photo_caption(const std::string& path, bool online);
 
-}  // namespace lgcast
+}  // namespace visualtv

@@ -36,7 +36,7 @@ struct VizConfig {
 
     static VizConfig load();
     void save() const;
-    // lgcast-viz options (without --input/--ss); empty list if disabled.
+    // visualtv-viz options (without --input/--ss); empty list if disabled.
     QStringList toArgs(const QColor& accent1, const QColor& accent2) const;
 };
 

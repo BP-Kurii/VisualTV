@@ -1,7 +1,7 @@
-# LG Cast – Installation
+# VisualTV – Installation
 
-LG Cast streamt Bilder, Videos, Musik (mit Visualisierungen), Internetradio, den PC-Bildschirm und den PC-Ton auf
-einen Fernseher im Heimnetz. Dazu kommt die Fernbedienung für einen Fire TV Stick. Es gibt LG Cast für
+VisualTV streamt Bilder, Videos, Musik (mit Visualisierungen), Internetradio, den PC-Bildschirm und den PC-Ton auf
+einen Fernseher im Heimnetz. Dazu kommt die Fernbedienung für einen Fire TV Stick. Es gibt VisualTV für
 **Linux** und, noch in Erprobung, für **Windows**.
 
 ---
@@ -13,7 +13,7 @@ einen Fernseher im Heimnetz. Dazu kommt die Fernbedienung für einen Fire TV Sti
 - Einen Fernseher, der **DLNA/UPnP** kann („Medien-Renderer“). Das können fast alle Smart-TVs seit etwa 2012:
   LG NetCast/webOS, Samsung, Sony, Philips, Panasonic …
 - PC und Fernseher im **selben Heimnetz** (WLAN oder Kabel). Gäste-WLAN und „AP-Isolation“ trennen die Geräte.
-- Die **Firewall** des PCs muss eingehende Verbindungen auf dem Port von LG Cast erlauben (Standard **52380**,
+- Die **Firewall** des PCs muss eingehende Verbindungen auf dem Port von VisualTV erlauben (Standard **52380**,
   einstellbar unter *Optionen › Netzwerk*). Über diesen Port holt sich der Fernseher die Medien.
 
 **Optional**
@@ -28,7 +28,7 @@ einen Fernseher im Heimnetz. Dazu kommt die Fernbedienung für einen Fire TV Sti
 
 **Erster Start**
 
-1. LG Cast starten: Das Symbol erscheint im Infobereich (Tray), das Fenster öffnet sich.
+1. VisualTV starten: Das Symbol erscheint im Infobereich (Tray), das Fenster öffnet sich.
 2. Der Fernseher wird automatisch gesucht. Falls nicht: Fernseher einschalten, dann *Optionen › Geräte › Neu suchen*.
 3. Dateien ins Fenster ziehen und auf ▶ klicken.
 
@@ -36,8 +36,8 @@ Einstellungen und Cache liegen bei jedem Benutzer:
 
 | | Linux | Windows |
 |---|---|---|
-| Einstellungen | `~/.config/lgcast/` | `%APPDATA%\lgcast\` |
-| Cache, Logs (`ffmpeg.log`, `http.log`) | `~/.cache/lgcast/` | `%LOCALAPPDATA%\lgcast\cache\` |
+| Einstellungen | `~/.config/visualtv/` | `%APPDATA%\visualtv\` |
+| Cache, Logs (`ffmpeg.log`, `http.log`) | `~/.cache/visualtv/` | `%LOCALAPPDATA%\visualtv\cache\` |
 
 ---
 
@@ -67,9 +67,9 @@ sudo apt install libqrencode4        # QR-Code für die Handy-Fernbedienung
 - **Miracast-Name**: Damit der Fernseher den PC nicht als „[No Name]“ anzeigt, einmal als root installieren:
 
   ```bash
-  sudo install -m 0755 extras/lgcast-p2p-name /usr/local/sbin/
-  sudo install -m 0644 extras/lgcast-p2p-name.service /etc/systemd/system/
-  sudo systemctl enable --now lgcast-p2p-name.service
+  sudo install -m 0755 extras/visualtv-p2p-name /usr/local/sbin/
+  sudo install -m 0644 extras/visualtv-p2p-name.service /etc/systemd/system/
+  sudo systemctl enable --now visualtv-p2p-name.service
   ```
 
 - **Firewall** (falls `ufw` aktiv): `sudo ufw allow 52380/tcp` und für die Gerätesuche `sudo ufw allow 1900/udp`.
@@ -93,23 +93,23 @@ sudo apt install libqrencode4        # QR-Code für die Handy-Fernbedienung
 3. **Einmalig:** `zertifikat\zertifikat-installieren.cmd` doppelklicken und die Administrator-Abfrage bestätigen.
    Damit vertraut der PC den Programmen von „Patrick Baumgartner (BlackPro)“. Das Zertifikat ist selbst
    ausgestellt und gilt nur auf PCs, auf denen es so eingetragen wurde.
-4. **`installieren.cmd` doppelklicken.** Das kopiert LG Cast ohne Administratorrechte nach
-   `%LOCALAPPDATA%\Programs\LG Cast`, legt Verknüpfungen im Startmenü und auf dem Desktop an und startet die App.
-   (Wer nichts installieren will, startet einfach `lgcast-gui.exe` im entpackten Ordner.)
+4. **`installieren.cmd` doppelklicken.** Das kopiert VisualTV ohne Administratorrechte nach
+   `%LOCALAPPDATA%\Programs\VisualTV`, legt Verknüpfungen im Startmenü und auf dem Desktop an und startet die App.
+   (Wer nichts installieren will, startet einfach `visualtv-gui.exe` im entpackten Ordner.)
 5. **FFmpeg einrichten:** FFmpeg ist ein eigenständiges Projekt mit eigener Lizenz und daher nicht im Paket. Fehlt es,
-   bietet LG Cast beim Start an, es einzurichten: Lizenzbedingungen (GPL v3) lesen und zustimmen, dann lädt die App
+   bietet VisualTV beim Start an, es einzurichten: Lizenzbedingungen (GPL v3) lesen und zustimmen, dann lädt die App
    den aktuellen Windows-Build von [BtbN/FFmpeg-Builds](https://github.com/BtbN/FFmpeg-Builds) (ca. 100–200 MB),
-   entpackt ihn nach `%LOCALAPPDATA%\lgcast\ffmpeg\bin` und trägt den Ordner in den Benutzer-`PATH` ein. Später
+   entpackt ihn nach `%LOCALAPPDATA%\visualtv\ffmpeg\bin` und trägt den Ordner in den Benutzer-`PATH` ein. Später
    jederzeit unter *Optionen › Über › FFmpeg › Einrichten …*
-6. Beim ersten Start fragt die **Windows-Firewall**, ob LG Cast im Netzwerk kommunizieren darf.
+6. Beim ersten Start fragt die **Windows-Firewall**, ob VisualTV im Netzwerk kommunizieren darf.
    **„Private Netzwerke“ zulassen**. Ohne diese Erlaubnis findet der Fernseher die Medien nicht.
    Das Heimnetz muss in Windows als **privates Netzwerk** eingestellt sein
    (*Einstellungen › Netzwerk und Internet › Eigenschaften*).
-7. Optional: Für den **Autostart** eine Verknüpfung zu `lgcast-gui.exe --minimized` in den Autostart-Ordner legen
+7. Optional: Für den **Autostart** eine Verknüpfung zu `visualtv-gui.exe --minimized` in den Autostart-Ordner legen
    (`Win+R` → `shell:startup`).
 
-**Deinstallieren:** Startmenü › *LG Cast deinstallieren* (oder `deinstallieren.cmd`). Einstellungen in
-`%APPDATA%\lgcast` und FFmpeg in `%LOCALAPPDATA%\lgcast\ffmpeg` bleiben erhalten.
+**Deinstallieren:** Startmenü › *VisualTV deinstallieren* (oder `deinstallieren.cmd`). Einstellungen in
+`%APPDATA%\visualtv` und FFmpeg in `%LOCALAPPDATA%\visualtv\ffmpeg` bleiben erhalten.
 
 **Wenn Windows den Start trotzdem verweigert** (blaues Fenster ohne „Trotzdem ausführen“): Das ist die
 **Intelligente App-Steuerung** von Windows 11. Sie lässt nur Programme mit einem Zertifikat einer offiziellen
@@ -122,13 +122,13 @@ ohne Neuinstallation von Windows nicht wieder einschalten. Die Alternative ist e
 | Funktion | Windows |
 |---|---|
 | Medien, Visualisierungen, Radio, Fernbedienung, Fire TV | ✅ wie unter Linux |
-| Medientasten der Tastatur | ✅ während LG Cast etwas abspielt |
+| Medientasten der Tastatur | ✅ während VisualTV etwas abspielt |
 | Bildschirm spiegeln (DLNA) | 🚧 in Arbeit (Windows Desktop Duplication) |
 | PC-Ton | ✅ eingebaut (WASAPI-Loopback, nichts zu installieren), optional PC stumm – auf echtem Windows noch ungetestet |
 | Miracast | 🚧 geplant: über den in Windows eingebauten Sender (`Win+K`) |
 | Handy-Ton per Bluetooth | 🚧 geplant (Windows als Bluetooth-Lautsprecher) |
 
-**Deinstallieren:** den Ordner löschen, dazu `%APPDATA%\lgcast` und `%LOCALAPPDATA%\lgcast`.
+**Deinstallieren:** den Ordner löschen, dazu `%APPDATA%\visualtv` und `%LOCALAPPDATA%\visualtv`.
 
 ### Windows-Paket bauen (für Entwickler, auf Linux)
 
@@ -138,11 +138,11 @@ TC=~/.local/share/lgcast-wintc; mkdir -p $TC && cd $TC
 python3 -m venv venv && ./venv/bin/pip install aqtinstall
 ./venv/bin/aqt install-qt windows desktop 6.4.2 win64_mingw --outputdir qt   # gleiche Version wie das Linux-Qt
 # Android platform-tools nach $TC/dl-adb/platform-tools (FFmpeg wird nicht mitgeliefert, die App richtet es ein)
-cd -; win/package.sh          # → dist/LG-Cast-<version>-windows-x64.zip
+cd -; win/package.sh          # → dist/VisualTV-<version>-windows-x64.zip
 ```
 
 **Signieren:** Liegen `blackpro-codesign.key` und `.crt` in `~/.config/lgcast-signing/` (eigenes Verzeichnis:
-`LGCAST_SIGN_DIR`) und ist `osslsigncode` installiert, signiert `win/package.sh` alle noch unsignierten `.exe`/`.dll`
+`VISUALTV_SIGN_DIR`) und ist `osslsigncode` installiert, signiert `win/package.sh` alle noch unsignierten `.exe`/`.dll`
 mit Zeitstempel und legt das Zertifikat samt Installer in `zertifikat/`. Der private Schlüssel gehört nie ins Projekt.
 
 Die CMake-Toolchain liegt in `cmake/mingw-w64-x86_64.cmake`. Die Windows-spezifischen Teile stecken in
@@ -160,12 +160,12 @@ Die CMake-Toolchain liegt in `cmake/mingw-w64-x86_64.cmake`. Die Windows-spezifi
 
 | Paket | Inhalt | Verwendung |
 |---|---|---|
-| `LG-Cast-<v>-source.zip` | Quellcode ohne Build-Ordner und Testmedien | entpacken, `./install.sh` (baut selbst) |
-| `LG-Cast-<v>-linux-x64.zip` | fertige Programme in `bin/`, mitgelieferte Plugins in `lib/lgcast/plugins/`, Plugin-SDK in `sdk/`, `install.sh`, Icon, Anleitungen | entpacken, `./install.sh` (kein Compiler nötig; braucht `ffmpeg` und die Qt-6-Laufzeit, z. B. Ubuntu/Pop!_OS 24.04) |
-| `LG-Cast-<v>-windows-x64.zip` | alle Programme + Qt, adb, mitgelieferte Plugins in `plugins\`, Plugin-SDK in `sdk\`, `installieren.cmd` / `deinstallieren.cmd` | entpacken, `installieren.cmd` doppelklicken; FFmpeg richtet die App beim ersten Start ein |
+| `VisualTV-<v>-source.zip` | Quellcode ohne Build-Ordner und Testmedien | entpacken, `./install.sh` (baut selbst) |
+| `VisualTV-<v>-linux-x64.zip` | fertige Programme in `bin/`, mitgelieferte Plugins in `lib/visualtv/plugins/`, Plugin-SDK in `sdk/`, `install.sh`, Icon, Anleitungen | entpacken, `./install.sh` (kein Compiler nötig; braucht `ffmpeg` und die Qt-6-Laufzeit, z. B. Ubuntu/Pop!_OS 24.04) |
+| `VisualTV-<v>-windows-x64.zip` | alle Programme + Qt, adb, mitgelieferte Plugins in `plugins\`, Plugin-SDK in `sdk\`, `installieren.cmd` / `deinstallieren.cmd` | entpacken, `installieren.cmd` doppelklicken; FFmpeg richtet die App beim ersten Start ein |
 
 Welche Programme in die Pakete kommen, bestimmen die `install(TARGETS …)`-Zeilen in `CMakeLists.txt`.
 Neue Programme landen dadurch automatisch in den Paketen.
-Mitgelieferte Plugins werden mit `lgcast_plugin(name quelle.cpp)` in `CMakeLists.txt` eingetragen und landen
-ebenso automatisch in beiden Programmpaketen (Linux: `lib/lgcast/plugins`, Windows: `plugins\`, dort auch
+Mitgelieferte Plugins werden mit `visualtv_plugin(name quelle.cpp)` in `CMakeLists.txt` eingetragen und landen
+ebenso automatisch in beiden Programmpaketen (Linux: `lib/visualtv/plugins`, Windows: `plugins\`, dort auch
 signiert). Eigene Plugins schreiben: `sdk/PLUGINS.md` in den Programmpaketen.

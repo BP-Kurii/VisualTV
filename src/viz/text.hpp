@@ -7,7 +7,7 @@
 #include <utility>
 #include <vector>
 
-namespace lgcast::viz {
+namespace visualtv::viz {
 
 struct GrayImage {
     int w = 0, h = 0;
@@ -29,4 +29,4 @@ std::vector<std::pair<int, int>> split_glyphs(const GrayImage& img);
 // Artist and title from the file's tags; without tags: ("", file name without extension).
 std::pair<std::string, std::string> artist_title(const std::string& path);
 
-}  // namespace lgcast::viz
+}  // namespace visualtv::viz

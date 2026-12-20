@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 Patrick Baumgartner
 // Child processes on Windows: CreateProcessW with pipes, no console window. All children sit in one job
-// object that is killed when LG Cast ends (like PR_SET_PDEATHSIG on Linux). Programs are looked up next to
+// object that is killed when VisualTV ends (like PR_SET_PDEATHSIG on Linux). Programs are looked up next to
 // the .exe first, then in PATH (CreateProcess rules) – so a bundled ffmpeg.exe / adb.exe is found.
 #include "util.hpp"
 
@@ -16,7 +16,7 @@
 #include <map>
 #include <mutex>
 
-namespace lgcast {
+namespace visualtv {
 namespace {
 
 std::wstring widen(const std::string& s) {
@@ -275,4 +275,4 @@ void terminate_process(pid_t pid) {
 
 int wait_process(pid_t pid) { return finish(pid); }
 
-}  // namespace lgcast
+}  // namespace visualtv

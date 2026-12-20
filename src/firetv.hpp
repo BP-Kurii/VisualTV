@@ -8,7 +8,7 @@
 #include <utility>
 #include <vector>
 
-namespace lgcast::firetv {
+namespace visualtv::firetv {
 
 struct Device {
     std::string ip, name, model;
@@ -41,4 +41,4 @@ Cec cec_status(const std::string& ip);
 // known streaming apps that are installed: (package, display name)
 std::vector<std::pair<std::string, std::string>> apps(const std::string& ip);
 
-}  // namespace lgcast::firetv
+}  // namespace visualtv::firetv

@@ -56,7 +56,7 @@
 // ------------------------------------------------------------ autostart ---
 
 static QString autostartFile() {
-    return QStandardPaths::writableLocation(QStandardPaths::ConfigLocation) + QStringLiteral("/autostart/lgcast-gui.desktop");
+    return QStandardPaths::writableLocation(QStandardPaths::ConfigLocation) + QStringLiteral("/autostart/visualtv-gui.desktop");
 }
 
 bool autostartEnabled() { return QFile::exists(autostartFile()); }
@@ -68,9 +68,9 @@ bool setAutostart(bool on) {
     QFile f(path);
     if (!f.open(QIODevice::WriteOnly | QIODevice::Truncate)) return false;
     QTextStream ts(&f);
-    ts << "[Desktop Entry]\nType=Application\nName=LG Cast\nComment=" << T("options.autostart.comment") << "\n"
+    ts << "[Desktop Entry]\nType=Application\nName=VisualTV\nComment=" << T("options.autostart.comment") << "\n"
        << "Exec=" << QCoreApplication::applicationFilePath() << " --minimized\n"
-       << "Icon=lgcast\nTerminal=false\nX-GNOME-Autostart-enabled=true\n";
+       << "Icon=visualtv\nTerminal=false\nX-GNOME-Autostart-enabled=true\n";
     return true;
 }
 
@@ -108,7 +108,7 @@ QString humanSize(qint64 b) {
     if (b < 1024LL * 1024 * 1024) return QStringLiteral("%1 MB").arg(b / 1048576.0, 0, 'f', 1);
     return QStringLiteral("%1 GB").arg(b / 1073741824.0, 0, 'f', 2);
 }
-// what lives in ~/.cache/lgcast, grouped for the cache tab
+// what lives in ~/.cache/visualtv, grouped for the cache tab
 struct CacheGroup {
     const char* title;     // translation ids, looked up when shown
     const char* desc;
@@ -128,7 +128,7 @@ const QList<CacheGroup>& cacheGroups() {
     return g;
 }
 QStringList groupFiles(const CacheGroup& g) {
-    const QDir root(QString::fromStdString(lgcast::cache_dir()));
+    const QDir root(QString::fromStdString(visualtv::cache_dir()));
     QStringList out;
     for (const QString& p : g.patterns) {
         if (p.endsWith('/')) {
@@ -294,7 +294,7 @@ QWidget* OptionsDialog::buildVideo() {
     f->addRow(QString(), hint(T("options.video.subtitle_hint"), w, false));
     subAuto_ = new QCheckBox(T("options.video.sub_auto"), w);
     f->addRow(QString(), subAuto_);
-    if (lgcast::pc_sound_mute_supported()) {  // Windows: the PC keeps playing unless muted (Linux: separate output)
+    if (visualtv::pc_sound_mute_supported()) {  // Windows: the PC keeps playing unless muted (Linux: separate output)
         auto* pcTitle = new QLabel(T("options.video.pc_sound_title"), w);
         pcTitle->setObjectName(QStringLiteral("sectionTitle"));
         f->addRow(pcTitle);
@@ -720,7 +720,7 @@ QWidget* OptionsDialog::buildCache() {
     auto* v = new QVBoxLayout(w);
     v->setContentsMargins(18, 16, 18, 16);
     v->setSpacing(10);
-    auto* where = hint(T("options.cache.where").arg(QString::fromStdString(lgcast::cache_dir())), w);
+    auto* where = hint(T("options.cache.where").arg(QString::fromStdString(visualtv::cache_dir())), w);
     where->setTextInteractionFlags(Qt::TextSelectableByMouse);
     v->addWidget(where);
     auto* scroll = new QScrollArea(w);
@@ -827,7 +827,7 @@ QWidget* OptionsDialog::buildAbout() {
     };
     f->addRow(T("options.about.version"), new QLabel(T("options.about.version_detail").arg(appinfo::version())
                                                                               .arg(QString::fromLatin1(qVersion()))
-                                                                              .arg(LGCAST_PLUGIN_API), w));
+                                                                              .arg(VISUALTV_PLUGIN_API), w));
     f->addRow(T("options.about.author"), new QLabel(QStringLiteral("© 2026 ") + appinfo::author(), w));
     if (!appinfo::website().isEmpty())
         f->addRow(T("options.about.website"), link(QStringLiteral("<a href='%1'>%1</a>").arg(appinfo::website())));
@@ -838,7 +838,7 @@ QWidget* OptionsDialog::buildAbout() {
         auto* st = new QLabel(w);
         auto refresh = [st] {
             std::string out;
-            const bool ok = ffmpegsetup::available() && lgcast::run_capture({"ffmpeg", "-version"}, out) == 0;
+            const bool ok = ffmpegsetup::available() && visualtv::run_capture({"ffmpeg", "-version"}, out) == 0;
             const QString ver = ok ? QString::fromStdString(out.substr(0, out.find('\n'))).section(' ', 2, 2) : QString();
             st->setText(ok ? T("options.about.ffmpeg_found").arg(ver) : QStringLiteral("<span style='color:#ff6b6b'>%1</span>").arg(T("options.about.ffmpeg_missing")));
         };
@@ -892,18 +892,18 @@ QWidget* OptionsDialog::buildGeneral() {
         auto* row = new QHBoxLayout;
         auto* lang = new QComboBox(w);
         lang->setIconSize(QSize(24, 18));
-        const QString sys = QString::fromStdString(lgcast::i18n::system_language());
+        const QString sys = QString::fromStdString(visualtv::i18n::system_language());
         lang->addItem(languageIcon(sys), T("options.general.language_auto").arg(sys), QString());
-        for (const auto& l : lgcast::i18n::available())
+        for (const auto& l : visualtv::i18n::available())
             lang->addItem(languageIcon(QString::fromStdString(l.code)), QString::fromStdString(l.name), QString::fromStdString(l.code));
-        lang->setCurrentIndex(qMax(0, lang->findData(QString::fromStdString(lgcast::i18n::configured()))));
+        lang->setCurrentIndex(qMax(0, lang->findData(QString::fromStdString(visualtv::i18n::configured()))));
         row->addWidget(lang, 1);
         auto* restart = new QPushButton(T("options.general.language_restart"), w);
         restart->setVisible(false);
         row->addWidget(restart);
         f->addRow(T("options.general.language"), row);
         connect(lang, &QComboBox::activated, this, [lang, restart](int i) {
-            lgcast::i18n::set_configured(lang->itemData(i).toString().toStdString());
+            visualtv::i18n::set_configured(lang->itemData(i).toString().toStdString());
             restart->setVisible(true);
         });
         connect(restart, &QPushButton::clicked, this, [] {

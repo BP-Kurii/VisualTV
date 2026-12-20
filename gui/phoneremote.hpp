@@ -35,10 +35,10 @@ signals:
     void fireTvCommand(const QString& kind, const QString& value);  // key / text / search / app  // mirror the PC screen (needs the GUI: first-time permission)
 
 private:
-    std::optional<lgcast::AppResponse> handle(const lgcast::AppRequest& rq);
+    std::optional<visualtv::AppResponse> handle(const visualtv::AppRequest& rq);
     QByteArray stateJson();
     void command(const QByteArray& json);
-    bool authorized(const lgcast::AppRequest& rq, int& status);
+    bool authorized(const visualtv::AppRequest& rq, int& status);
 
     Controller* ctrl_;
     QMutex mu_;

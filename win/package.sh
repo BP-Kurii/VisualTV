@@ -1,26 +1,26 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Patrick Baumgartner
-# LG Cast for Windows – cross-build on Linux and put together a ready-to-run folder + ZIP.
+# VisualTV for Windows – cross-build on Linux and put together a ready-to-run folder + ZIP.
 #
-#   win/package.sh            → dist/LG-Cast-<version>-windows-x64/ and dist/LG-Cast-<version>-windows-x64.zip
+#   win/package.sh            → dist/VisualTV-<version>-windows-x64/ and dist/VisualTV-<version>-windows-x64.zip
 #
 # Needs (see INSTALL.md › "Windows-Paket bauen"): mingw-w64 (posix), the Linux Qt 6 of the same version,
-# Qt for Windows (MinGW) and the Windows build of adb in $LGCAST_WINTC
+# Qt for Windows (MinGW) and the Windows build of adb in $VISUALTV_WINTC
 # (default ~/.local/share/lgcast-wintc: qt/<ver>/mingw_64, dl-adb/platform-tools).
 # FFmpeg is NOT shipped: the app sets it up on first start (download after accepting its licence).
 set -euo pipefail
 cd "$(dirname "$(readlink -f "$0")")/.."
 
-TC="${LGCAST_WINTC:-$HOME/.local/share/lgcast-wintc}"
+TC="${VISUALTV_WINTC:-$HOME/.local/share/lgcast-wintc}"
 QTVER="$(qmake6 -query QT_VERSION 2>/dev/null || /usr/lib/qt6/bin/qmake -query QT_VERSION)"
 Q="$TC/qt/$QTVER/mingw_64"
 ADB="$TC/dl-adb/platform-tools"
-VERSION="$(sed -n 's/^project(lgcast VERSION \([0-9.]*\).*/\1/p' CMakeLists.txt)"
-NAME="LG-Cast-$VERSION-windows-x64"
+VERSION="$(sed -n 's/^project(visualtv VERSION \([0-9.]*\).*/\1/p' CMakeLists.txt)"
+NAME="VisualTV-$VERSION-windows-x64"
 OUT="$PWD/dist/$NAME"
 # code signing (optional): own certificate, see INSTALL.md › "Signieren"
-SIGN_DIR="${LGCAST_SIGN_DIR:-$HOME/.config/lgcast-signing}"
+SIGN_DIR="${VISUALTV_SIGN_DIR:-$HOME/.config/lgcast-signing}"
 SIGN_KEY="$SIGN_DIR/blackpro-codesign.key"
 SIGN_CRT="$SIGN_DIR/blackpro-codesign.crt"
 
@@ -29,7 +29,7 @@ for need in "$Q/bin/Qt6Core.dll" "$ADB/adb.exe"; do
 done
 
 echo "== bauen"
-cmake -S . -B build-win -DCMAKE_TOOLCHAIN_FILE=cmake/mingw-w64-x86_64.cmake -DLGCAST_WIN_QT="$Q" >/dev/null
+cmake -S . -B build-win -DCMAKE_TOOLCHAIN_FILE=cmake/mingw-w64-x86_64.cmake -DVISUALTV_WIN_QT="$Q" >/dev/null
 cmake --build build-win -j"$(nproc)" >/dev/null
 
 echo "== zusammenstellen: $OUT"
@@ -55,16 +55,16 @@ cp /usr/share/common-licenses/LGPL-3 "$OUT/licenses/Qt-LGPL-3.0.txt"
 cp /usr/share/common-licenses/GPL-3 "$OUT/licenses/GPL-3.0.txt"
 QTMM="${QTVER%.*}"
 cat > "$OUT/licenses/README.txt" <<TXT
-LG Cast selbst steht unter der Apache License 2.0 (LICENSE.txt, NOTICE.txt im Programmordner).
+VisualTV selbst steht unter der Apache License 2.0 (LICENSE.txt, NOTICE.txt im Programmordner).
 
-LG Cast bündelt:
+VisualTV bündelt:
 - Qt $QTVER (LGPL v3 – Qt-LGPL-3.0.txt, GPL-3.0.txt) als unveränderte DLLs, dynamisch eingebunden; sie lassen sich
   gegen eigene Qt-Builds derselben Version austauschen. Quellcode: https://download.qt.io/archive/qt/$QTMM/$QTVER/single/
 - Die MinGW-Laufzeit von GCC (libgcc_s_seh-1.dll, libstdc++-6.dll, libwinpthread-1.dll; GPL mit GCC Runtime
   Library Exception bzw. MIT/BSD) – nötig für die Qt-DLLs.
 
-Nicht enthalten: FFmpeg. LG Cast bietet beim ersten Start an, es herunterzuladen (aktueller GPL-Build von
-https://github.com/BtbN/FFmpeg-Builds, nach Zustimmung zur GPL v3) und nach %LOCALAPPDATA%\lgcast\ffmpeg\bin
+Nicht enthalten: FFmpeg. VisualTV bietet beim ersten Start an, es herunterzuladen (aktueller GPL-Build von
+https://github.com/BtbN/FFmpeg-Builds, nach Zustimmung zur GPL v3) und nach %LOCALAPPDATA%\visualtv\ffmpeg\bin
 einzurichten; die Lizenz des Builds liegt dann daneben.
 - adb aus den Android SDK Platform-Tools (Apache 2.0 / siehe adb-NOTICE.txt).
 TXT
@@ -75,7 +75,7 @@ if [[ -f "$SIGN_KEY" && -f "$SIGN_CRT" ]] && command -v osslsigncode >/dev/null;
     while IFS= read -r -d '' f; do
         v="$(osslsigncode verify -in "$f" 2>&1 || true)"   # (not piped into grep -q: pipefail + SIGPIPE)
         [[ "$v" == *"No signature found"* ]] || continue
-        args=(sign -h sha256 -certs "$SIGN_CRT" -key "$SIGN_KEY" -n "LG Cast" -i "http://blackpro.de" -in "$f" -out "$f.signed")
+        args=(sign -h sha256 -certs "$SIGN_CRT" -key "$SIGN_KEY" -n "VisualTV" -i "http://blackpro.de" -in "$f" -out "$f.signed")
         # timestamp: the signature stays valid after the certificate expires (offline: without)
         osslsigncode "${args[@]}" -ts http://timestamp.digicert.com >/dev/null 2>&1 || osslsigncode "${args[@]}" >/dev/null
         mv "$f.signed" "$f"

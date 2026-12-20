@@ -12,8 +12,8 @@
 #include <QProcess>
 
 namespace {
-const char* kSink = "lgcast_phone";
-const QString kAgentPath = QStringLiteral("/de/lgcast/btagent");
+const char* kSink = "visualtv_phone";
+const QString kAgentPath = QStringLiteral("/de/visualtv/btagent");
 
 // pactl with English output (the German one says "Ziel-Eingabe #" instead of "Sink Input #")
 QString pactl(const QStringList& args) {
@@ -138,7 +138,7 @@ void PhoneAudio::setEnabled(bool on) {
 bool PhoneAudio::ensureSink() {
     if (!sinkIndex(kSink).isEmpty()) return true;
     const QString id = pactl({"load-module", "module-null-sink", QStringLiteral("sink_name=%1").arg(kSink),
-                              "sink_properties=device.description=LG-Cast-Handy"})
+                              "sink_properties=device.description=VisualTV-Handy"})
                            .trimmed();
     bool ok = false;
     moduleId_ = id.toInt(&ok);

@@ -8,9 +8,9 @@
 //  - Wake-on-LAN for switching on (only if the device keeps its network alive in standby)
 #include <string>
 
-namespace lgcast {
+namespace visualtv {
 
-enum class RemoteKind { None, LgNetcast, LgWebos, Samsung, Panasonic };
+enum class RemoteKind { None, VtNetcast, VtWebos, Samsung, Panasonic };
 
 struct RemoteInfo {
     RemoteKind kind = RemoteKind::None;
@@ -38,4 +38,4 @@ std::string mac_for_ip(const std::string& ip);  // from the ARP table ("" if unk
 bool wake_on_lan(const std::string& mac);       // magic packet as broadcast
 bool power_off(const std::string& ip, RemoteKind kind, const std::string& code);
 
-}  // namespace lgcast
+}  // namespace visualtv

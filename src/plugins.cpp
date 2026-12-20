@@ -22,13 +22,13 @@
 #include <unistd.h>
 #endif
 
-#ifndef LGCAST_VERSION
-#define LGCAST_VERSION "1.0.0"
+#ifndef VISUALTV_VERSION
+#define VISUALTV_VERSION "1.0.0"
 #endif
 
 namespace fs = std::filesystem;
 
-namespace lgcast::plugins {
+namespace visualtv::plugins {
 
 namespace {
 
@@ -64,7 +64,7 @@ void write_conf() {
     const std::string tmp = conf_path() + ".tmp";
     {
         std::ofstream out(fs::u8path(tmp), std::ios::trunc);
-        out << "# LG Cast: plugins and plugin parts switched on/off by the user (options window → Plugins)\n";
+        out << "# VisualTV: plugins and plugin parts switched on/off by the user (options window → Plugins)\n";
         for (const auto& [k, v] : choices) out << (v ? "on " : "off ") << k << "\n";
         for (const auto& [k, v] : values) {
             char b[32];
@@ -96,11 +96,11 @@ std::string exe_dir() {
 
 void host_log(const char* id, const char* msg) { std::fprintf(stderr, "[Plugin %s] %s\n", id ? id : "?", msg ? msg : ""); }
 
-const LgHost* init_host() {
-    LgHost& h = host_table();
-    h.struct_size = sizeof(LgHost);
-    h.api_version = LGCAST_PLUGIN_API;
-    h.app_version = LGCAST_VERSION;
+const VtHost* init_host() {
+    VtHost& h = host_table();
+    h.struct_size = sizeof(VtHost);
+    h.api_version = VISUALTV_PLUGIN_API;
+    h.app_version = VISUALTV_VERSION;
     h.log = &host_log;
     h.get_param = &host_get_param;
     return &h;
@@ -134,22 +134,22 @@ void close_lib(void* lib) {
 #endif
 }
 
-bool type_known(uint32_t t) { return t >= LG_EXT_VISUALIZATION && t <= LG_EXT_TV_CONTROL; }
+bool type_known(uint32_t t) { return t >= VT_EXT_VISUALIZATION && t <= VT_EXT_TV_CONTROL; }
 
 // minimal descriptor size per type (API level 1)
 size_t desc_size(uint32_t t) {
     switch (t) {
-        case LG_EXT_VISUALIZATION: return sizeof(LgVisualization);
-        case LG_EXT_THEME: return sizeof(LgTheme);
-        case LG_EXT_MEDIA_FILTER: return sizeof(LgMediaFilter);
-        case LG_EXT_SLIDE_TRANSITION: return sizeof(LgSlideTransition);
-        case LG_EXT_PHOTO_FILTER: return sizeof(LgPhotoFilter);
-        case LG_EXT_TV_CONTROL: return sizeof(LgTvControl);
+        case VT_EXT_VISUALIZATION: return sizeof(VtVisualization);
+        case VT_EXT_THEME: return sizeof(VtTheme);
+        case VT_EXT_MEDIA_FILTER: return sizeof(VtMediaFilter);
+        case VT_EXT_SLIDE_TRANSITION: return sizeof(VtSlideTransition);
+        case VT_EXT_PHOTO_FILTER: return sizeof(VtPhotoFilter);
+        case VT_EXT_TV_CONTROL: return sizeof(VtTvControl);
     }
     return 0;
 }
 
-Plugin load_one(const fs::path& file, bool user, const LgHost* host) {
+Plugin load_one(const fs::path& file, bool user, const VtHost* host) {
     Plugin p;
     p.file = file.u8string();
     p.user = user;
@@ -157,10 +157,10 @@ Plugin load_one(const fs::path& file, bool user, const LgHost* host) {
     p.name = p.id;
     void* lib = open_lib(file, p.error);
     if (!lib) return p;
-    auto init = reinterpret_cast<LgPluginInitFn>(find_sym(lib, LGCAST_PLUGIN_ENTRY));
+    auto init = reinterpret_cast<VtPluginInitFn>(find_sym(lib, VISUALTV_PLUGIN_ENTRY));
     if (!init) { p.error = i18n::tr("core.plugins.no_plugin"); close_lib(lib); return p; }
-    const LgPluginInfo* info = init(host);
-    if (!info || info->struct_size < sizeof(LgPluginInfo) - sizeof(uint32_t) - sizeof(void*) || !info->id || !*info->id) {
+    const VtPluginInfo* info = init(host);
+    if (!info || info->struct_size < sizeof(VtPluginInfo) - sizeof(uint32_t) - sizeof(void*) || !info->id || !*info->id) {
         p.error = i18n::tr("core.plugins.no_register");
         return p;  // library stays loaded: it may have started something
     }
@@ -171,19 +171,19 @@ Plugin load_one(const fs::path& file, bool user, const LgHost* host) {
     p.description = str(info->description); p.license = str(info->license);
     p.api = info->api_version;
     p.min_api = info->min_api ? info->min_api : info->api_version;
-    if (p.api < LGCAST_PLUGIN_API_OLDEST) {
-        p.error = i18n::fmt("core.plugins.too_old", {std::to_string(p.api), std::to_string(LGCAST_PLUGIN_API_OLDEST)});
+    if (p.api < VISUALTV_PLUGIN_API_OLDEST) {
+        p.error = i18n::fmt("core.plugins.too_old", {std::to_string(p.api), std::to_string(VISUALTV_PLUGIN_API_OLDEST)});
         return p;
     }
-    if (p.min_api > LGCAST_PLUGIN_API) {
-        p.error = i18n::fmt("core.plugins.too_new", {std::to_string(p.min_api), std::to_string(LGCAST_PLUGIN_API)});
+    if (p.min_api > VISUALTV_PLUGIN_API) {
+        p.error = i18n::fmt("core.plugins.too_new", {std::to_string(p.min_api), std::to_string(VISUALTV_PLUGIN_API)});
         return p;
     }
     std::set<std::string> seen;
     for (uint32_t i = 0; i < info->n_extensions && info->extensions; ++i) {
-        const LgExtension& e = info->extensions[i];
+        const VtExtension& e = info->extensions[i];
         if (!type_known(e.type) || !e.desc) continue;  // a newer kind of extension: skipped quietly
-        const auto* hd = static_cast<const LgExtHeader*>(e.desc);
+        const auto* hd = static_cast<const VtExtHeader*>(e.desc);
         if (hd->struct_size < desc_size(e.type) || !hd->id || !*hd->id || !seen.insert(hd->id).second) continue;
         Extension x;
         x.type = e.type;
@@ -195,9 +195,9 @@ Plugin load_one(const fs::path& file, bool user, const LgHost* host) {
         x.key = p.id + "/" + x.id;
         std::set<std::string> pseen;
         for (uint32_t k = 0; k < e.n_params && e.params; ++k) {
-            const LgParam& q = e.params[k];
-            if (q.struct_size < sizeof(LgParam) || !q.id || !*q.id || !pseen.insert(q.id).second) continue;
-            if (q.kind < LG_PARAM_SLIDER || q.kind > LG_PARAM_CHOICE) continue;
+            const VtParam& q = e.params[k];
+            if (q.struct_size < sizeof(VtParam) || !q.id || !*q.id || !pseen.insert(q.id).second) continue;
+            if (q.kind < VT_PARAM_SLIDER || q.kind > VT_PARAM_CHOICE) continue;
             Param r;
             r.id = q.id;
             r.label = q.label && *q.label ? q.label : q.id;
@@ -209,8 +209,8 @@ Plugin load_one(const fs::path& file, bool user, const LgHost* host) {
             r.step = q.step > 0 ? q.step : (r.max - r.min) / 100.f;
             r.def = std::clamp(q.def, r.min, r.max);
             r.decimals = std::clamp(int(q.decimals), 0, 6);
-            if (q.kind == LG_PARAM_SWITCH) { r.min = 0; r.max = 1; r.step = 1; r.decimals = 0; }
-            if (q.kind == LG_PARAM_CHOICE) {
+            if (q.kind == VT_PARAM_SWITCH) { r.min = 0; r.max = 1; r.step = 1; r.decimals = 0; }
+            if (q.kind == VT_PARAM_CHOICE) {
                 std::string c = str(q.choices);
                 size_t a = 0;
                 while (a <= c.size()) {
@@ -249,8 +249,8 @@ std::vector<Plugin>& load_all() {
     if (list) return *list;
     list = new std::vector<Plugin>();
     read_conf();
-    if (std::getenv("LGCAST_NO_PLUGINS")) return *list;
-    const LgHost* host = init_host();
+    if (std::getenv("VISUALTV_NO_PLUGINS")) return *list;
+    const VtHost* host = init_host();
     const std::string ext = plugin_ext();
     auto scan = [&](const std::string& dir, bool user) {
         std::error_code ec;
@@ -279,8 +279,8 @@ std::vector<Plugin>& load_all() {
 
 }  // namespace
 
-LgHost& host_table() {
-    static LgHost h{};
+VtHost& host_table() {
+    static VtHost h{};
     return h;
 }
 
@@ -296,18 +296,19 @@ std::vector<std::string> app_dirs() {
     const fs::path exe = fs::u8path(exe_dir());
     std::vector<std::string> out;
     std::error_code ec;
-    for (const fs::path& d : {exe / "plugins", exe.parent_path() / "lib" / "lgcast" / "plugins"})
+    for (const fs::path& d : {exe / "plugins", exe.parent_path() / "lib" / "visualtv" / "plugins"})
         if (fs::is_directory(d, ec)) out.push_back(d.lexically_normal().u8string());
     return out;
 }
 
 std::string user_dir() {
+    migrate_old_name();
 #ifdef _WIN32
-    const std::string d = config_dir() + "/plugins";  // %APPDATA%\lgcast\plugins
+    const std::string d = config_dir() + "/plugins";  // %APPDATA%\visualtv\plugins
 #else
     const char* xdg = std::getenv("XDG_DATA_HOME");
     const std::string base = xdg && *xdg ? std::string(xdg) : std::string(std::getenv("HOME") ? std::getenv("HOME") : "/tmp") + "/.local/share";
-    const std::string d = base + "/lgcast/plugins";
+    const std::string d = base + "/visualtv/plugins";
 #endif
     std::error_code ec;
     fs::create_directories(fs::u8path(d), ec);
@@ -356,7 +357,7 @@ float value_locked(const Param& p) {
     auto it = values.find(p.key);
     float v = it == values.end() ? p.def : it->second;
     v = std::clamp(v, p.min, p.max);
-    if (p.kind != LG_PARAM_SLIDER) v = std::round(v);
+    if (p.kind != VT_PARAM_SLIDER) v = std::round(v);
     return v;
 }
 float host_get_param(const char* plugin, const char* ext, const char* param) {
@@ -414,9 +415,9 @@ std::string expand(const Extension& x, const char* text) {
 
 Filters media_filters(bool video, bool live) {
     Filters f;
-    for (const Extension* x : active(LG_EXT_MEDIA_FILTER)) {
-        const auto* d = static_cast<const LgMediaFilter*>(x->desc);
-        if (!(d->applies & (video ? LG_FILTER_VIDEO : LG_FILTER_MUSIC))) continue;
+    for (const Extension* x : active(VT_EXT_MEDIA_FILTER)) {
+        const auto* d = static_cast<const VtMediaFilter*>(x->desc);
+        if (!(d->applies & (video ? VT_FILTER_VIDEO : VT_FILTER_MUSIC))) continue;
         if (live && d->speed && *d->speed) continue;
         if (d->audio && *d->audio) f.audio += (f.audio.empty() ? "" : ",") + expand(*x, d->audio);
         if (video && d->video && *d->video) f.video += (f.video.empty() ? "" : ",") + expand(*x, d->video);
@@ -429,14 +430,14 @@ Filters media_filters(bool video, bool live) {
 
 const char* type_name(uint32_t type) {
     switch (type) {
-        case LG_EXT_VISUALIZATION: return i18n::tr("core.plugins.type.visualization");
-        case LG_EXT_THEME: return i18n::tr("core.plugins.type.theme");
-        case LG_EXT_MEDIA_FILTER: return i18n::tr("core.plugins.type.media_filter");
-        case LG_EXT_SLIDE_TRANSITION: return i18n::tr("core.plugins.type.slide_transition");
-        case LG_EXT_PHOTO_FILTER: return i18n::tr("core.plugins.type.photo_filter");
-        case LG_EXT_TV_CONTROL: return i18n::tr("core.plugins.type.tv_control");
+        case VT_EXT_VISUALIZATION: return i18n::tr("core.plugins.type.visualization");
+        case VT_EXT_THEME: return i18n::tr("core.plugins.type.theme");
+        case VT_EXT_MEDIA_FILTER: return i18n::tr("core.plugins.type.media_filter");
+        case VT_EXT_SLIDE_TRANSITION: return i18n::tr("core.plugins.type.slide_transition");
+        case VT_EXT_PHOTO_FILTER: return i18n::tr("core.plugins.type.photo_filter");
+        case VT_EXT_TV_CONTROL: return i18n::tr("core.plugins.type.tv_control");
     }
     return "?";
 }
 
-}  // namespace lgcast::plugins
+}  // namespace visualtv::plugins

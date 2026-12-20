@@ -8,7 +8,7 @@
 #include <string>
 #include <thread>
 
-namespace lgcast {
+namespace visualtv {
 
 class IcyWatcher {
 public:
@@ -28,4 +28,4 @@ private:
 // The StreamTitle of a metadata block ("StreamTitle='Artist - Title';StreamUrl='';"), "" if none.
 std::string icy_stream_title(const std::string& block);
 
-}  // namespace lgcast
+}  // namespace visualtv

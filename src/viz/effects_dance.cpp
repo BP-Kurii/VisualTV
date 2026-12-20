@@ -23,7 +23,7 @@
 #include <cmath>
 #include <vector>
 
-namespace lgcast::viz::fx {
+namespace visualtv::viz::fx {
 
 namespace {
 
@@ -2266,4 +2266,4 @@ public:
 
 std::unique_ptr<Effect> make_dancefloor() { return std::make_unique<DanceFloor>(); }
 
-}  // namespace lgcast::viz::fx
+}  // namespace visualtv::viz::fx

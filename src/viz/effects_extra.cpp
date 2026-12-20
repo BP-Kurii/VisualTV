@@ -8,7 +8,7 @@
 #include <cmath>
 #include <vector>
 
-namespace lgcast::viz::fx {
+namespace visualtv::viz::fx {
 
 namespace {
 
@@ -759,4 +759,4 @@ std::unique_ptr<Effect> make_storm() { return std::make_unique<Storm>(); }
 std::unique_ptr<Effect> make_bars() { return std::make_unique<Bars>(); }
 std::unique_ptr<Effect> make_galaxy() { return std::make_unique<Galaxy>(); }
 
-}  // namespace lgcast::viz::fx
+}  // namespace visualtv::viz::fx

@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<!-- LG Cast: UTF-8 as the process code page (file names with umlauts work with fopen/stat/ifstream),
+<!-- VisualTV: UTF-8 as the process code page (file names with umlauts work with fopen/stat/ifstream),
      long paths, Windows 10/11, normal user rights (no UAC prompt). -->
 <assembly xmlns="urn:schemas-microsoft-com:asm.v1" manifestVersion="1.0">
-  <assemblyIdentity type="win32" name="LGCast" version="1.0.0.0"/>
+  <assemblyIdentity type="win32" name="VisualTV" version="1.0.0.0"/>
   <trustInfo xmlns="urn:schemas-microsoft-com:asm.v3">
     <security><requestedPrivileges><requestedExecutionLevel level="asInvoker" uiAccess="false"/></requestedPrivileges></security>
   </trustInfo>

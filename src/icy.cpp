@@ -10,7 +10,7 @@
 #include <unistd.h>
 #include <vector>
 
-namespace lgcast {
+namespace visualtv {
 
 std::string icy_stream_title(const std::string& block) {
     const std::string key = "StreamTitle='";
@@ -45,7 +45,7 @@ void IcyWatcher::run(std::string url, Callback cb) {
         int fd = -1;
         // -D -: the response headers come first on stdout (one block per redirect), then the stream
         const pid_t pid = spawn_reader({"curl", "-s", "-N", "-L", "-H", "Icy-MetaData: 1", "-D", "-", "-A",
-                                        "LGCast/1.0 (DLNA media streamer)", url},
+                                        "VisualTV/1.0 (DLNA media streamer)", url},
                                        fd, cache_dir() + "/icy.log");
         if (pid < 0) return;
         pid_ = (long long)pid;
@@ -104,4 +104,4 @@ void IcyWatcher::run(std::string url, Callback cb) {
     }
 }
 
-}  // namespace lgcast
+}  // namespace visualtv

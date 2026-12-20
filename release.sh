@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Patrick Baumgartner
-# LG Cast – Release-Pakete bauen. Ergebnis in dist/:
+# VisualTV – Release-Pakete bauen. Ergebnis in dist/:
 #
-#   LG-Cast-<version>-source.zip        Quellcode (ohne Build-Ordner)
-#   LG-Cast-<version>-linux-x64.zip     fertige Linux-Programme + install.sh
-#   LG-Cast-<version>-windows-x64.zip   fertige Windows-Programme + Qt, ffmpeg, adb (entpacken, lgcast-gui.exe starten)
+#   VisualTV-<version>-source.zip        Quellcode (ohne Build-Ordner)
+#   VisualTV-<version>-linux-x64.zip     fertige Linux-Programme + install.sh
+#   VisualTV-<version>-windows-x64.zip   fertige Windows-Programme + Qt, ffmpeg, adb (entpacken, visualtv-gui.exe starten)
 #
 #   ./release.sh                  alle drei
 #   ./release.sh source linux     nur die genannten (source | linux | windows)
@@ -15,7 +15,7 @@
 set -euo pipefail
 cd "$(dirname "$(readlink -f "$0")")"
 
-VERSION="$(sed -n 's/^project(lgcast VERSION \([0-9.]*\).*/\1/p' CMakeLists.txt)"
+VERSION="$(sed -n 's/^project(visualtv VERSION \([0-9.]*\).*/\1/p' CMakeLists.txt)"
 ARCH="$(uname -m)"; [[ "$ARCH" == x86_64 ]] && ARCH=x64
 DIST="$PWD/dist"
 WHAT=("$@"); ((${#WHAT[@]})) || WHAT=(source linux windows)
@@ -30,7 +30,7 @@ zipdir() {  # zipdir <parent> <folder> <zipfile> – keeps executable bits and s
 for w in "${WHAT[@]}"; do
     case "$w" in
     source)
-        name="LG-Cast-$VERSION-source"
+        name="VisualTV-$VERSION-source"
         echo "== Quellcode → $name.zip"
         stage="$(mktemp -d)"
         mkdir "$stage/$name"
@@ -47,19 +47,19 @@ for w in "${WHAT[@]}"; do
         made+=("$DIST/$name.zip")
         ;;
     linux)
-        name="LG-Cast-$VERSION-linux-$ARCH"
+        name="VisualTV-$VERSION-linux-$ARCH"
         echo "== Linux → $name.zip"
         cmake -S . -B build -DCMAKE_BUILD_TYPE=Release >/dev/null
         cmake --build build -j"$(nproc)" >/dev/null
         stage="$(mktemp -d)"
         cmake --install build --prefix "$stage/$name" >/dev/null   # → bin/ (every installed program)
         strip "$stage/$name"/bin/* 2>/dev/null || true
-        strip --strip-unneeded "$stage/$name"/lib/lgcast/plugins/* 2>/dev/null || true
+        strip --strip-unneeded "$stage/$name"/lib/visualtv/plugins/* 2>/dev/null || true
         cp -r sdk "$stage/$name/sdk"   # plugin interface + guide for writing own plugins
         cp docs/PLUGINS.md "$stage/$name/sdk/" 2>/dev/null || true
         mkdir -p "$stage/$name/assets"
         cp install.sh "$stage/$name/"
-        cp assets/lgcast.svg "$stage/$name/assets/"
+        cp assets/visualtv.svg "$stage/$name/assets/"
         cp README.md INSTALL.md LICENSE NOTICE "$stage/$name/"
         cp -r extras "$stage/$name/"
         zipdir "$stage" "$name" "$DIST/$name.zip"
@@ -67,10 +67,10 @@ for w in "${WHAT[@]}"; do
         made+=("$DIST/$name.zip")
         ;;
     windows)
-        echo "== Windows → LG-Cast-$VERSION-windows-x64.zip"
+        echo "== Windows → VisualTV-$VERSION-windows-x64.zip"
         win/package.sh >/dev/null
-        rm -rf "$DIST/LG-Cast-$VERSION-windows-x64"   # the unpacked folder is only an intermediate step
-        made+=("$DIST/LG-Cast-$VERSION-windows-x64.zip")
+        rm -rf "$DIST/VisualTV-$VERSION-windows-x64"   # the unpacked folder is only an intermediate step
+        made+=("$DIST/VisualTV-$VERSION-windows-x64.zip")
         ;;
     *)
         echo "unbekannt: $w (source | linux | windows)" >&2

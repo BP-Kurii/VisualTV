@@ -13,7 +13,7 @@ static const char kPhonePage[] = R"HTML(<!doctype html>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#120a1e">
 <link rel="manifest" href="/manifest.json">
-<title>LG Cast</title>
+<title>VisualTV</title>
 <style>
 :root { --bg:#120a1e; --panel:rgba(255,255,255,.06); --border:rgba(255,255,255,.12); --text:#f3eefc; --dim:#a99cc0;
         --a1:#ff3fc5; --a2:#33e1ff; }
@@ -73,7 +73,7 @@ li .name { flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; 
 </head>
 <body>
 <div id="pinbox">
-  <div class="logo" style="font-size:30px">LG Cast</div>
+  <div class="logo" style="font-size:30px">VisualTV</div>
   <p class="muted">{{html:phone.page.pin_prompt}}</p>
   <input id="pin" inputmode="numeric" maxlength="8" autocomplete="off">
   <div><button id="pinok" style="margin-top:14px">{{phone.page.connect}}</button></div>
@@ -82,7 +82,7 @@ li .name { flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; 
 
 <div id="app">
   <header>
-    <div class="logo">LG Cast</div>
+    <div class="logo">VisualTV</div>
     <div class="tv" id="tv"></div>
     <button class="power" id="power" title="{{phone.page.power_tip}}">⏻</button>
   </header>
@@ -147,10 +147,10 @@ li .name { flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; 
 const $ = id => document.getElementById(id);
 const L = /*L10N*/{};
 const tr = id => L[id] || id;
-let pin = localStorage.getItem("lgcast-pin") || "";
+let pin = localStorage.getItem("visualtv-pin") || "";
 { // link with ?pin=1234 (e.g. from a QR code): remember it and remove it from the address bar
   const q = new URLSearchParams(location.search).get("pin");
-  if (q) { pin = q; localStorage.setItem("lgcast-pin", pin); history.replaceState(null, "", "/"); }
+  if (q) { pin = q; localStorage.setItem("visualtv-pin", pin); history.replaceState(null, "", "/"); }
 }
 let state = null, dragging = false, volDrag = false, lastLists = "", tab = "pl";
 
@@ -174,7 +174,7 @@ const cmd = (c, value) => api("/api/cmd", { cmd: c, value }).then(() => setTimeo
 function showPin(msg) {
   $("app").style.display = "none"; $("pinbox").style.display = "block"; $("err").textContent = msg || "";
 }
-$("pinok").onclick = () => { pin = $("pin").value.trim(); localStorage.setItem("lgcast-pin", pin); poll(); };
+$("pinok").onclick = () => { pin = $("pin").value.trim(); localStorage.setItem("visualtv-pin", pin); poll(); };
 $("pin").addEventListener("keydown", e => { if (e.key === "Enter") $("pinok").click(); });
 
 function item(icon, name, cur, onclick) {

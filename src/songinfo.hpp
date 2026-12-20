@@ -7,7 +7,7 @@
 #include <optional>
 #include <string>
 
-namespace lgcast {
+namespace visualtv {
 
 struct SongInfo {
     std::string artist, title, album, genre;  // genre: up to three MusicBrainz genres / tags, most voted first
@@ -24,4 +24,4 @@ std::pair<std::string, std::string> split_artist_title(const std::string& s);
 // From the cache; with online = true missing songs are looked up (blocks up to ~10 s – call in the background).
 std::optional<SongInfo> song_info(const std::string& artist, const std::string& title, bool online);
 
-}  // namespace lgcast
+}  // namespace visualtv

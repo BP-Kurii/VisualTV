@@ -14,7 +14,7 @@
 #include <net/if.h>
 #endif
 
-namespace lgcast {
+namespace visualtv {
 
 std::optional<Url> parse_url(const std::string& url) {
     if (!starts_with(lower(url), "http://")) return std::nullopt;
@@ -105,7 +105,7 @@ std::optional<HttpResponse> http_request(const std::string& method, const std::s
 
     std::string req = method + " " + u->path + " HTTP/1.1\r\n";
     req += "Host: " + u->host + ":" + std::to_string(u->port) + "\r\n";
-    req += "User-Agent: lgcast/1.0 UPnP/1.0 DLNADOC/1.50\r\n";
+    req += "User-Agent: visualtv/1.0 UPnP/1.0 DLNADOC/1.50\r\n";
     req += "Connection: close\r\n";
     for (auto& [k, v] : headers) req += k + ": " + v + "\r\n";
     if (!body.empty() || method == "POST") req += "Content-Length: " + std::to_string(body.size()) + "\r\n";
@@ -225,4 +225,4 @@ std::string resolve_ipv4(const std::string& host, bool* only_v6) {
     return ip;
 }
 
-}  // namespace lgcast
+}  // namespace visualtv

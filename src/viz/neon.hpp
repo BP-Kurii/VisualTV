@@ -9,7 +9,7 @@
 #include <cmath>
 #include <vector>
 
-namespace lgcast::viz::fx::neon {
+namespace visualtv::viz::fx::neon {
 
 struct P2 {
     float x, y;
@@ -154,4 +154,4 @@ inline Kestrel kestrel_hover(float down, float look, float amp = 0.95f) {
     return k;
 }
 
-}  // namespace lgcast::viz::fx::neon
+}  // namespace visualtv::viz::fx::neon

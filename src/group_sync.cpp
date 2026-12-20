@@ -13,7 +13,7 @@
 #include <optional>
 #include <thread>
 
-namespace lgcast {
+namespace visualtv {
 
 namespace {
 using Clock = std::chrono::steady_clock;
@@ -162,4 +162,4 @@ SyncReport sync_group(const std::vector<DeviceInfo>& tvs, double tolerance, int 
     return rep;
 }
 
-}  // namespace lgcast
+}  // namespace visualtv

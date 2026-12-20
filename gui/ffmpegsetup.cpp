@@ -45,7 +45,7 @@ namespace {
 
 bool runs(const char* tool) {
     std::string out;
-    return lgcast::run_capture({tool, "-version"}, out) == 0 && out.find("version") != std::string::npos;
+    return visualtv::run_capture({tool, "-version"}, out) == 0 && out.find("version") != std::string::npos;
 }
 
 // GPL v3 text: shipped with the Windows package (licenses/), on Linux from the system
@@ -136,7 +136,7 @@ bool addToUserPath(const QString& dir) {
 QUrl findDownload(QNetworkAccessManager& net, QString& name) {
     QNetworkRequest rq(QUrl(QStringLiteral("https://api.github.com/repos/BtbN/FFmpeg-Builds/releases/latest")));
     rq.setRawHeader("Accept", "application/vnd.github+json");
-    rq.setHeader(QNetworkRequest::UserAgentHeader, QStringLiteral("LG-Cast-ffmpeg-setup"));
+    rq.setHeader(QNetworkRequest::UserAgentHeader, QStringLiteral("VisualTV-ffmpeg-setup"));
     QNetworkReply* r = net.get(rq);
     QEventLoop loop;
     QObject::connect(r, &QNetworkReply::finished, &loop, &QEventLoop::quit);
@@ -167,7 +167,7 @@ bool setupWindows(QWidget* parent) {
     QNetworkAccessManager net;
     QString name;
     const QUrl url = findDownload(net, name);
-    const QString base = QFileInfo(qs(lgcast::tools_dir())).absolutePath();  // …/lgcast/ffmpeg
+    const QString base = QFileInfo(qs(visualtv::tools_dir())).absolutePath();  // …/visualtv/ffmpeg
     QDir().mkpath(base);
     const QString zip = base + "/" + name, tmp = base + "/unpack";
 
@@ -182,7 +182,7 @@ bool setupWindows(QWidget* parent) {
         return false;
     }
     QNetworkRequest rq(url);
-    rq.setHeader(QNetworkRequest::UserAgentHeader, QStringLiteral("LG-Cast-ffmpeg-setup"));
+    rq.setHeader(QNetworkRequest::UserAgentHeader, QStringLiteral("VisualTV-ffmpeg-setup"));
     QNetworkReply* r = net.get(rq);
     QEventLoop loop;
     QObject::connect(r, &QNetworkReply::readyRead, &loop, [&] { out.write(r->readAll()); });
@@ -221,7 +221,7 @@ bool setupWindows(QWidget* parent) {
         QMessageBox::warning(parent, T("ffmpeg.setup.title"), T("ffmpeg.setup.unpack_failed").arg(tar.errorString()));
         return false;
     }
-    const QString dest = qs(lgcast::tools_dir());
+    const QString dest = qs(visualtv::tools_dir());
     QDir(dest).removeRecursively();
     QDir().mkpath(dest);
     for (const QString& f : {QStringLiteral("ffmpeg.exe"), QStringLiteral("ffprobe.exe")}) QFile::copy(binDir + "/" + f, dest + "/" + f);
@@ -229,7 +229,7 @@ bool setupWindows(QWidget* parent) {
     QDir(tmp).removeRecursively();
     QFile::remove(zip);
     addToUserPath(dest);
-    lgcast::use_tools_dir();  // this process (and everything it starts) finds it right away
+    visualtv::use_tools_dir();  // this process (and everything it starts) finds it right away
     return true;
 }
 #else

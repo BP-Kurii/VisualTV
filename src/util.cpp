@@ -6,12 +6,15 @@
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
+#include <filesystem>
+#include <fstream>
+#include <sstream>
 #include <sys/stat.h>
 #ifndef _WIN32
 #include <unistd.h>
 #endif
 
-namespace lgcast {
+namespace visualtv {
 
 std::string trim(const std::string& s) {
     size_t b = s.find_first_not_of(" \t\r\n");
@@ -173,15 +176,62 @@ void make_dir(const std::string& path) {
 #endif
 }
 
+// ---- the old name ("LG Cast": folders called lgcast) ------------------------------------------------------------
+namespace {
+std::string env_or(const char* env, const std::string& fallback) {
+    const char* e = std::getenv(env);
+    return e && *e ? std::string(e) : fallback;
+}
+void move_old(const std::string& base) {
+    namespace fs = std::filesystem;
+    if (base.empty()) return;
+    std::error_code ec;
+    const fs::path oldp = fs::u8path(base) / "lgcast", newp = fs::u8path(base) / "visualtv";
+    if (!fs::is_directory(oldp, ec) || fs::exists(newp, ec)) return;
+    fs::rename(oldp, newp, ec);
+    if (ec) return;
+    fs::rename(newp / "lgcast-gui.conf", newp / "visualtv-gui.conf", ec);  // the GUI's QSettings file (Linux)
+    const fs::path pc = newp / "plugins.conf";                              // plugin ids were de.lgcast.*
+    if (std::ifstream in{pc}) {
+        std::stringstream ss;
+        ss << in.rdbuf();
+        std::string t = ss.str();
+        for (size_t i = 0; (i = t.find("de.lgcast.", i)) != std::string::npos; i += 12) t.replace(i, 10, "de.visualtv.");
+        in.close();
+        std::ofstream(pc, std::ios::trunc) << t;
+    }
+}
+}  // namespace
+
+void migrate_old_name() {
+    static const bool done = [] {
 #ifdef _WIN32
-// Windows: %LOCALAPPDATA%\lgcast (cache) and %APPDATA%\lgcast (settings); forward slashes work everywhere
+        for (const char* e : {"APPDATA", "LOCALAPPDATA"}) {
+            std::string b = env_or(e, "");
+            for (auto& c : b) if (c == '\\') c = '/';
+            move_old(b);
+        }
+#else
+        const std::string home = env_or("HOME", "/tmp");
+        move_old(env_or("XDG_CONFIG_HOME", home + "/.config"));
+        move_old(env_or("XDG_CACHE_HOME", home + "/.cache"));
+        move_old(env_or("XDG_DATA_HOME", home + "/.local/share"));
+#endif
+        return true;
+    }();
+    (void)done;
+}
+
+#ifdef _WIN32
+// Windows: %LOCALAPPDATA%\visualtv (cache) and %APPDATA%\visualtv (settings); forward slashes work everywhere
 static std::string ensure_dir(const char* env, const char* fallback) {
+    migrate_old_name();
     std::string base;
     if (const char* e = std::getenv(env); e && *e) base = e;
     else if (const char* e2 = std::getenv(fallback); e2 && *e2) base = e2;
     else base = ".";
     for (auto& c : base) if (c == '\\') c = '/';
-    std::string dir = base + "/lgcast";
+    std::string dir = base + "/visualtv";
     ::mkdir(dir.c_str());
     return dir;
 }
@@ -191,19 +241,21 @@ std::string cache_dir() {
 }
 std::string config_dir() { return ensure_dir("APPDATA", "LOCALAPPDATA"); }
 std::string tools_dir() {
+    migrate_old_name();
     std::string base;
     if (const char* e = std::getenv("LOCALAPPDATA"); e && *e) base = e;
     else if (const char* e2 = std::getenv("APPDATA"); e2 && *e2) base = e2;
     else base = ".";
     for (auto& c : base) if (c == '\\') c = '/';
-    return base + "/lgcast/ffmpeg/bin";
+    return base + "/visualtv/ffmpeg/bin";
 }
 #else
 static std::string ensure_dir(const std::string& env, const std::string& fallback_rel) {
+    migrate_old_name();
     std::string base;
     if (const char* e = std::getenv(env.c_str()); e && *e) base = e;
     else base = std::string(std::getenv("HOME") ? std::getenv("HOME") : "/tmp") + "/" + fallback_rel;
-    std::string dir = base + "/lgcast";
+    std::string dir = base + "/visualtv";
     ::mkdir(base.c_str(), 0700);
     ::mkdir(dir.c_str(), 0700);
     return dir;
@@ -212,9 +264,10 @@ static std::string ensure_dir(const std::string& env, const std::string& fallbac
 std::string cache_dir() { return ensure_dir("XDG_CACHE_HOME", ".cache"); }
 std::string config_dir() { return ensure_dir("XDG_CONFIG_HOME", ".config"); }
 std::string tools_dir() {
+    migrate_old_name();
     const char* x = std::getenv("XDG_DATA_HOME");
     const std::string base = x && *x ? std::string(x) : std::string(std::getenv("HOME") ? std::getenv("HOME") : "/tmp") + "/.local/share";
-    return base + "/lgcast/ffmpeg/bin";
+    return base + "/visualtv/ffmpeg/bin";
 }
 #endif
 
@@ -264,4 +317,4 @@ bool use_tools_dir() {
     return true;
 }
 
-}  // namespace lgcast
+}  // namespace visualtv

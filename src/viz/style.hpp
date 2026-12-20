@@ -7,7 +7,7 @@
 #include <optional>
 #include <string>
 
-namespace lgcast::viz {
+namespace visualtv::viz {
 
 enum class DanceStyle {
     Club = 0, Breakdance = 1, Latin = 2, Tango = 3, Headbang = 4, Slow = 5, Jumpstyle = 6, Pop = 7,
@@ -43,4 +43,4 @@ std::optional<DanceStyle> style_from_genre(const std::string& genre);
 // The rules (exposed for testing): genre text may be empty.
 DanceStyle classify_style(const SongStyle& features, const std::string& genre, bool* from_tag = nullptr);
 
-}  // namespace lgcast::viz
+}  // namespace visualtv::viz

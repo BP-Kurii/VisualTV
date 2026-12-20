@@ -8,14 +8,14 @@
 #include "viz/canvas.hpp"
 #include "viz/effects.hpp"
 #include "viz/text.hpp"
-#include "../sdk/lgcast_plugin.h"
+#include "../sdk/visualtv_plugin.h"
 
 #include <future>
 #include <random>
 #include <string>
 #include <vector>
 
-namespace lgcast::viz {
+namespace visualtv::viz {
 
 class SlideShow {
 public:
@@ -58,7 +58,7 @@ private:
     Slide a_, b_;          // a_ = current, b_ = next (preloaded / incoming)
     bool trans_ = false;
     Kind kind_ = Kind::Fade;
-    const LgSlideTransition* plugTrans_ = nullptr;  // Kind::Plugin: transition from a plugin
+    const VtSlideTransition* plugTrans_ = nullptr;  // Kind::Plugin: transition from a plugin
     double transStart_ = 0, transDur_ = 1.0;
     double started_ = -1;  // first frame
     double offset_;
@@ -67,4 +67,4 @@ private:
     void draw_caption(Canvas& c, const Slide& s, float alpha) const;
 };
 
-}  // namespace lgcast::viz
+}  // namespace visualtv::viz

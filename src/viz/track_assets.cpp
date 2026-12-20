@@ -14,7 +14,7 @@
 #include <fstream>
 #include <sys/stat.h>
 
-namespace lgcast::viz {
+namespace visualtv::viz {
 
 Rgb ColorImage::sample(float x, float y) const {
     x = std::clamp(x, 0.f, float(w - 1) - 0.001f);
@@ -174,7 +174,7 @@ std::string lrclib_search(const std::string& artist, const std::string& title, d
     std::string url = "https://lrclib.net/api/search?track_name=" + url_encode(title);
     if (!artist.empty()) url += "&artist_name=" + url_encode(artist);
     std::string out;
-    if (run_capture({"curl", "-s", "-f", "-m", "10", "-A", "LGCast/1.0 (DLNA media streamer)", url}, out) != 0) return "";
+    if (run_capture({"curl", "-s", "-f", "-m", "10", "-A", "VisualTV/1.0 (DLNA media streamer)", url}, out) != 0) return "";
     JsonParser p{out};
     Json res = p.val();
     std::string best;
@@ -217,4 +217,4 @@ std::vector<LyricLine> find_lyrics(const std::string& path, bool online) {
     return parse_lrc(text);
 }
 
-}  // namespace lgcast::viz
+}  // namespace visualtv::viz

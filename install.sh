@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Patrick Baumgartner
-# LG Cast – Installation für den aktuellen Benutzer (~/.local), kein root nötig.
+# VisualTV – Installation für den aktuellen Benutzer (~/.local), kein root nötig.
 # Arbeitet in zwei Arten: im Quellcode-Ordner wird gebaut, im Release-Paket (Ordner bin/ mit fertigen
 # Programmen, kein CMakeLists.txt) werden nur die fertigen Programme installiert.
 #
@@ -15,7 +15,7 @@ PREFIX="${PREFIX:-$HOME/.local}"
 BIN="$PREFIX/bin"
 APPS="${XDG_DATA_HOME:-$HOME/.local/share}/applications"
 ICONS="${XDG_DATA_HOME:-$HOME/.local/share}/icons/hicolor/scalable/apps"
-AUTOSTART="${XDG_CONFIG_HOME:-$HOME/.config}/autostart/lgcast-gui.desktop"
+AUTOSTART="${XDG_CONFIG_HOME:-$HOME/.config}/autostart/visualtv-gui.desktop"
 
 MIME="image/jpeg;image/png;image/webp;image/avif;image/gif;image/bmp;image/tiff;image/heif;image/heic;\
 video/mp4;video/mpeg;video/x-msvideo;video/avi;video/msvideo;video/x-matroska;video/webm;video/quicktime;\
@@ -28,18 +28,29 @@ refresh() {
     command -v gtk-update-icon-cache >/dev/null && gtk-update-icon-cache -q -t -f "$(dirname "$(dirname "$ICONS")")" 2>/dev/null || true
 }
 
-if [[ "${1:-}" == "--uninstall" ]]; then
+# the app was called "LG Cast" before (programs lgcast*): remove what that installed – settings, cache and own
+# plugins move over to the visualtv folders by themselves when the new version starts
+remove_old_name() {
     pkill -x lgcast-gui 2>/dev/null || true
-    rm -f "$BIN/lgcast" "$BIN"/lgcast-* "$APPS/lgcast-gui.desktop" "$APPS/lgcast-play.desktop" \
-          "$ICONS/lgcast.svg" "$AUTOSTART"
-    rm -rf "${PREFIX:?}/lib/lgcast"   # shipped plugins (own plugins in ~/.local/share/lgcast/plugins stay)
-    rm -rf "${PREFIX:?}/share/lgcast/language"   # shipped translations (own ones in ~/.local/share/lgcast/language stay)
+    rm -f "$BIN/lgcast" "$BIN"/lgcast-* "$APPS/lgcast-gui.desktop" "$APPS/lgcast-play.desktop" "$ICONS/lgcast.svg" \
+          "${XDG_CONFIG_HOME:-$HOME/.config}/autostart/lgcast-gui.desktop"
+    rm -rf "${PREFIX:?}/lib/lgcast" "${PREFIX:?}/share/lgcast/language"
+    rmdir "${PREFIX:?}/share/lgcast" 2>/dev/null || true
+}
+
+if [[ "${1:-}" == "--uninstall" ]]; then
+    remove_old_name
+    pkill -x visualtv-gui 2>/dev/null || true
+    rm -f "$BIN/visualtv" "$BIN"/visualtv-* "$APPS/visualtv-gui.desktop" "$APPS/visualtv-play.desktop" \
+          "$ICONS/visualtv.svg" "$AUTOSTART"
+    rm -rf "${PREFIX:?}/lib/visualtv"   # shipped plugins (own plugins in ~/.local/share/visualtv/plugins stay)
+    rm -rf "${PREFIX:?}/share/visualtv/language"   # shipped translations (own ones in ~/.local/share/visualtv/language stay)
     refresh
-    echo "LG Cast entfernt. (Einstellungen: ~/.config/lgcast, Cache: ~/.cache/lgcast, eigene Plugins: ~/.local/share/lgcast/plugins)"
+    echo "VisualTV entfernt. (Einstellungen: ~/.config/visualtv, Cache: ~/.cache/visualtv, eigene Plugins: ~/.local/share/visualtv/plugins)"
     exit 0
 fi
 
-if [[ -x bin/lgcast-gui && ! -f CMakeLists.txt ]]; then
+if [[ -x bin/visualtv-gui && ! -f CMakeLists.txt ]]; then
     # --- Release-Paket: fertige Programme installieren ---
     missing=()
     for c in ffmpeg ffprobe; do command -v "$c" >/dev/null || missing+=("$c"); done
@@ -56,16 +67,16 @@ if [[ -x bin/lgcast-gui && ! -f CMakeLists.txt ]]; then
     mkdir -p "$BIN"
     for f in bin/*; do install -m 755 "$f" "$BIN/"; done
     # translations (language/<code>.json + flags): replaced as a whole
-    if [[ -d share/lgcast/language ]]; then
-        rm -rf "${PREFIX:?}/share/lgcast/language"
-        mkdir -p "$PREFIX/share/lgcast/language"
-        for f in share/lgcast/language/*; do install -m 644 "$f" "$PREFIX/share/lgcast/language/"; done
+    if [[ -d share/visualtv/language ]]; then
+        rm -rf "${PREFIX:?}/share/visualtv/language"
+        mkdir -p "$PREFIX/share/visualtv/language"
+        for f in share/visualtv/language/*; do install -m 644 "$f" "$PREFIX/share/visualtv/language/"; done
     fi
     # shipped plugins: replaced as a whole (old ones that are no longer shipped disappear)
-    if [[ -d lib/lgcast/plugins ]]; then
-        rm -rf "${PREFIX:?}/lib/lgcast/plugins"
-        mkdir -p "$PREFIX/lib/lgcast/plugins"
-        for f in lib/lgcast/plugins/*; do install -m 755 "$f" "$PREFIX/lib/lgcast/plugins/"; done
+    if [[ -d lib/visualtv/plugins ]]; then
+        rm -rf "${PREFIX:?}/lib/visualtv/plugins"
+        mkdir -p "$PREFIX/lib/visualtv/plugins"
+        for f in lib/visualtv/plugins/*; do install -m 755 "$f" "$PREFIX/lib/visualtv/plugins/"; done
     fi
 else
     # --- Quellcode: bauen und installieren ---
@@ -82,34 +93,35 @@ else
     cmake --install build >/dev/null
 fi
 
+remove_old_name
 mkdir -p "$APPS" "$ICONS"
-install -m 644 assets/lgcast.svg "$ICONS/lgcast.svg"
+install -m 644 assets/visualtv.svg "$ICONS/visualtv.svg"
 
-cat >"$APPS/lgcast-gui.desktop" <<EOF
+cat >"$APPS/visualtv-gui.desktop" <<EOF
 [Desktop Entry]
 Type=Application
-Name=LG Cast
+Name=VisualTV
 GenericName=Medien auf den Fernseher streamen
 Comment=Bilder, Videos und Musik auf den LG-Fernseher streamen
-Exec=$BIN/lgcast-gui %F
-Icon=lgcast
+Exec=$BIN/visualtv-gui %F
+Icon=visualtv
 Terminal=false
 Categories=AudioVideo;Video;Player;
 Keywords=DLNA;TV;Fernseher;Stream;Cast;
-StartupWMClass=lgcast-gui
+StartupWMClass=visualtv-gui
 EOF
 
-cat >"$APPS/lgcast-play.desktop" <<EOF
+cat >"$APPS/visualtv-play.desktop" <<EOF
 [Desktop Entry]
 Type=Application
 Name=Auf LG wiedergeben
 Comment=Auf dem LG-Fernseher abspielen
-Exec=$BIN/lgcast-gui --play %F
-Icon=lgcast
+Exec=$BIN/visualtv-gui --play %F
+Icon=visualtv
 Terminal=false
 MimeType=$MIME
 Categories=AudioVideo;
-StartupWMClass=lgcast-gui
+StartupWMClass=visualtv-gui
 EOF
 
 if [[ "${1:-}" != "--no-autostart" ]]; then
@@ -117,10 +129,10 @@ if [[ "${1:-}" != "--no-autostart" ]]; then
     cat >"$AUTOSTART" <<EOF
 [Desktop Entry]
 Type=Application
-Name=LG Cast
+Name=VisualTV
 Comment=Medien auf den LG-Fernseher streamen
-Exec=$BIN/lgcast-gui --minimized
-Icon=lgcast
+Exec=$BIN/visualtv-gui --minimized
+Icon=visualtv
 Terminal=false
 X-GNOME-Autostart-enabled=true
 EOF
@@ -128,13 +140,13 @@ fi
 refresh
 
 # restart a running instance so the new version is used
-if pgrep -x lgcast-gui >/dev/null; then pkill -x lgcast-gui; sleep 1; fi
-nohup "$BIN/lgcast-gui" --minimized >/dev/null 2>&1 &
+if pgrep -x visualtv-gui >/dev/null; then pkill -x visualtv-gui; sleep 1; fi
+nohup "$BIN/visualtv-gui" --minimized >/dev/null 2>&1 &
 disown
 
-echo "LG Cast installiert:"
-echo "  App:         $BIN/lgcast-gui  (läuft jetzt im Tray)"
-echo "  Kommandozeile: $BIN/lgcast"
+echo "VisualTV installiert:"
+echo "  App:         $BIN/visualtv-gui  (läuft jetzt im Tray)"
+echo "  Kommandozeile: $BIN/visualtv"
 echo "  Dateimanager:  Rechtsklick → Öffnen mit → „Auf LG wiedergeben“"
 [[ "${1:-}" != "--no-autostart" ]] && echo "  Autostart:     $AUTOSTART"
 exit 0

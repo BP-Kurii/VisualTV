@@ -3,7 +3,7 @@
 // HDMI-CEC – shipped plugin: switches a TV that is connected to this PC by HDMI on and off with
 // cec-client (libcec; Linux: sudo apt install cec-utils). Needs a CEC-capable HDMI adapter (e.g. a
 // Pulse-Eight USB adapter or a Raspberry Pi) – most PC graphics cards can't send CEC.
-#include "lgcast_sdk.hpp"
+#include "visualtv_sdk.hpp"
 
 #include <cstdlib>
 #include <string>
@@ -12,7 +12,7 @@ using namespace lgsdk;
 
 namespace {
 
-const char* kPlugin = "de.lgcast.cec";
+const char* kPlugin = "de.visualtv.cec";
 
 bool have_cec_client() {
 #ifdef _WIN32
@@ -33,26 +33,26 @@ int run(const char* cmd) {
     return std::system(c.c_str()) == 0 ? 1 : 0;
 }
 
-int matches(const LgDeviceInfo*) {
+int matches(const VtDeviceInfo*) {
     static const bool ok = have_cec_client();
     return ok ? 1 : 0;
 }
-int off(const LgDeviceInfo*) { return run("standby"); }
-int on(const LgDeviceInfo*) { return run("on"); }
+int off(const VtDeviceInfo*) { return run("standby"); }
+int on(const VtDeviceInfo*) { return run("on"); }
 
-const LgParam kParams[] = {
+const VtParam kParams[] = {
     choice("addr", "CEC-Gerät", "Fernseher (0)|Aufnahmegerät 1 (1)|Aufnahmegerät 2 (2)|Tuner 1 (3)|Abspielgerät 1 (4)", 0, 0,
            "Welches Gerät am HDMI-Bus geschaltet wird – normalerweise der Fernseher"),
 };
-const LgTvControl kPower = {header(sizeof(LgTvControl), "power", "Ein/Aus über HDMI-CEC",
+const VtTvControl kPower = {header(sizeof(VtTvControl), "power", "Ein/Aus über HDMI-CEC",
                                    "Schaltet einen per HDMI angeschlossenen Fernseher mit cec-client ein und aus"),
                             &matches, &off, &on};
 
-const LgExtension kExt[] = {extension(LG_EXT_TV_CONTROL, &kPower, kParams, false)};
+const VtExtension kExt[] = {extension(VT_EXT_TV_CONTROL, &kPower, kParams, false)};
 
 }  // namespace
 
-LGSDK_PLUGIN(plugin_info(kPlugin, "HDMI-CEC", kExt)
+VTSDK_PLUGIN(plugin_info(kPlugin, "HDMI-CEC", kExt)
                  .version("1.0")
                  .author("Patrick Baumgartner")
                  .released("2026-11-07")

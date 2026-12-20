@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 Patrick Baumgartner
-// lgcast-miracast – mirrors the PC screen to a Miracast (Wi-Fi Display) TV with low delay.
+// visualtv-miracast – mirrors the PC screen to a Miracast (Wi-Fi Display) TV with low delay.
 //
 //  1. Wi-Fi Direct via NetworkManager (D-Bus): find the TV, connect as a WFD *source*.
 //  2. RTSP control on port 7236 (Wi-Fi Display spec): M1–M7 capability exchange and start, keep-alive,
 //     teardown. The TV connects to us.
-//  3. Picture + sound: lgcast-capture sends MPEG-TS over RTP/UDP to the TV (H.264 constrained baseline, AAC).
+//  3. Picture + sound: visualtv-capture sends MPEG-TS over RTP/UDP to the TV (H.264 constrained baseline, AAC).
 //
-//   lgcast-miracast --name "[TV][LG]55LA9659-ZA" [--audio 1] [--encoder auto]     (stops on SIGTERM/SIGINT)
+//   visualtv-miracast --name "[TV][LG]55LA9659-ZA" [--audio 1] [--encoder auto]     (stops on SIGTERM/SIGINT)
 // Prints status lines "STATUS: …" for the GUI. Linux only (Windows has its own Miracast API).
 // Exit codes (the GUI falls back to DLNA for the "not available" ones):
 //   0 ended normally · 10 no Wi-Fi Direct capable card · 11 port 7236 busy · 12 TV not found via Wi-Fi Direct
@@ -50,7 +50,7 @@ const QByteArray kSourceIEs = QByteArray::fromHex("00000600101c4400c8");
 int g_sigfd[2];
 
 // user-visible text in the chosen language (the status keywords FEHLER/ENDE/SPIEGELT stay: the GUI parses them)
-QString tx(const char* id) { return QString::fromUtf8(lgcast::i18n::tr(id)); }
+QString tx(const char* id) { return QString::fromUtf8(visualtv::i18n::tr(id)); }
 
 void status(const QString& s) {
     std::printf("STATUS: %s\n", qPrintable(s));
@@ -173,7 +173,7 @@ private:
             QDBusConnection::systemBus().call(
                 QDBusMessage::createMethodCall(kNM, dev_, "org.freedesktop.NetworkManager.Device.WifiP2P", "StopFind"));
             NMSettings s;
-            s["connection"] = QVariantMap{{"type", "wifi-p2p"}, {"id", "LG Cast Miracast"}, {"autoconnect", false}};
+            s["connection"] = QVariantMap{{"type", "wifi-p2p"}, {"id", "VisualTV Miracast"}, {"autoconnect", false}};
             s["wifi-p2p"] = QVariantMap{{"peer", mac}, {"wfd-ies", kSourceIEs}};
             s["ipv4"] = QVariantMap{{"method", "auto"}};
             s["ipv6"] = QVariantMap{{"method", "ignore"}};
@@ -205,7 +205,7 @@ private:
         if (!body.isEmpty()) msg += "Content-Type: text/parameters\r\nContent-Length: " + QString::number(body.toUtf8().size()) + "\r\n";
         msg += "\r\n" + body;
         sock_->write(msg.toUtf8());
-        if (std::getenv("LGCAST_RTSP_DEBUG")) std::fprintf(stderr, ">>> %s\n", qPrintable(msg));
+        if (std::getenv("VISUALTV_RTSP_DEBUG")) std::fprintf(stderr, ">>> %s\n", qPrintable(msg));
     }
     void request(const QString& method, const QString& url, const QList<QPair<QString, QString>>& headers = {},
                  const QString& body = {}) {
@@ -233,7 +233,7 @@ private:
             if (buf_.size() < end + 4 + len) return;  // body not complete yet
             m.body = QString::fromUtf8(buf_.mid(end + 4, len));
             buf_.remove(0, end + 4 + len);
-            if (std::getenv("LGCAST_RTSP_DEBUG")) std::fprintf(stderr, "<<< %s\n%s\n", qPrintable(m.first), qPrintable(m.body));
+            if (std::getenv("VISUALTV_RTSP_DEBUG")) std::fprintf(stderr, "<<< %s\n%s\n", qPrintable(m.first), qPrintable(m.body));
             handle(m);
         }
     }
@@ -316,7 +316,7 @@ private:
         QStringList args{"--rtp", QStringLiteral("rtp://%1:%2").arg(sinkIp_).arg(rtpPort_), "--width", QString::number(w_),
                          "--height", QString::number(h_), "--fps", "30", "--audio", audio_ ? "1" : "0", "--encoder", encoder_};
         capture_.setProcessChannelMode(QProcess::ForwardedErrorChannel);
-        capture_.start(QCoreApplication::applicationDirPath() + "/lgcast-capture", args);
+        capture_.start(QCoreApplication::applicationDirPath() + "/visualtv-capture", args);
         status(QStringLiteral("SPIEGELT ") + tx("capture.miracast.mirroring").arg(w_).arg(h_).arg(name_));
         keepAlive_.setInterval(25000);  // M16: keep the RTSP session alive (timeout 30 s)
         connect(&keepAlive_, &QTimer::timeout, this, [this] { request("GET_PARAMETER", "rtsp://localhost/wfd1.0"); });
@@ -346,7 +346,7 @@ private:
 
 int main(int argc, char** argv) {
     QCoreApplication app(argc, argv);
-    lgcast::i18n::init();  // language: configured / system (language/<code>.json)
+    visualtv::i18n::init();  // language: configured / system (language/<code>.json)
     qDBusRegisterMetaType<NMSettings>();
     QString name, encoder = "auto";
     bool audio = true;
@@ -359,7 +359,7 @@ int main(int argc, char** argv) {
         else if (a == "--find-seconds" && i + 1 < argc) findSeconds = std::max(3, std::atoi(argv[++i]));
     }
     if (name.isEmpty()) {
-        std::fprintf(stderr, "lgcast-miracast --name <Wi-Fi Direct name of the TV> [--audio 0|1] [--encoder auto|nvenc|cpu] [--find-seconds 30]\n");
+        std::fprintf(stderr, "visualtv-miracast --name <Wi-Fi Direct name of the TV> [--audio 0|1] [--encoder auto|nvenc|cpu] [--find-seconds 30]\n");
         return 1;
     }
     // SIGTERM/SIGINT → orderly teardown in the event loop

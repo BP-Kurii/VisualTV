@@ -12,7 +12,7 @@
 #include <set>
 #include <unistd.h>
 
-namespace lgcast::firetv {
+namespace visualtv::firetv {
 
 namespace {
 std::string serial(const std::string& ip) { return ip.find(':') == std::string::npos ? ip + ":5555" : ip; }
@@ -236,4 +236,4 @@ std::vector<std::pair<std::string, std::string>> apps(const std::string& ip) {
     return known;
 }
 
-}  // namespace lgcast::firetv
+}  // namespace visualtv::firetv

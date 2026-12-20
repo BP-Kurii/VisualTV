@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 Patrick Baumgartner
 #pragma once
-// Phone sound via Bluetooth: the PC acts as a Bluetooth speaker; the phone's stream is moved to LG Cast's own
-// silent output ("LG-Cast-Handy") so neither phone nor PC play it – LG Cast forwards it to the TV ("phone:").
+// Phone sound via Bluetooth: the PC acts as a Bluetooth speaker; the phone's stream is moved to VisualTV's own
+// silent output ("VisualTV-Handy") so neither phone nor PC play it – VisualTV forwards it to the TV ("phone:").
 //  - pairing window (3 min visible) with an agent that accepts pairings only inside that window
 //  - watches the phone streams (PipeWire via pactl): moves them, reports playing / stopped
 // Linux (BlueZ + PipeWire/PulseAudio). On Windows this would be the "Bluetooth A2DP sink" API.

@@ -17,12 +17,12 @@
 #include <chrono>
 #include <thread>
 
-namespace lgcast {
+namespace visualtv {
 
 // Minimal multi-threaded HTTP/1.1 media server for the TV:
 //  - plain files with Range support (seekable)
 //  - live ffmpeg streams, optionally starting at an offset (?ss=SECONDS)
-//  - shared live streams (?grp=N, several TVs at once): *one* ffmpeg/lgcast-viz process whose output is fanned
+//  - shared live streams (?grp=N, several TVs at once): *one* ffmpeg/visualtv-viz process whose output is fanned
 //    out to every TV that requests the same item/offset/group – one transcoding, identical bytes everywhere
 // Requests outside /media/ (e.g. the phone remote) go to an application handler.
 struct AppRequest {
@@ -97,4 +97,4 @@ private:
     void serve_app(int fd, const Request& rq, const std::string& rest, const std::string& peer);
 };
 
-}  // namespace lgcast
+}  // namespace visualtv

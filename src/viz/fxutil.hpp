@@ -12,7 +12,7 @@
 #include <random>
 #include <vector>
 
-namespace lgcast::viz::fx {
+namespace visualtv::viz::fx {
 
 constexpr float kTau = 6.2831853f;
 
@@ -225,4 +225,4 @@ std::unique_ptr<Effect> make_neoncity();
 std::unique_ptr<Effect> make_pulsar();
 std::unique_ptr<Effect> make_rhythmrun();
 
-}  // namespace lgcast::viz::fx
+}  // namespace visualtv::viz::fx

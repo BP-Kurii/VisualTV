@@ -11,7 +11,7 @@
 #include <cmath>
 #include <random>
 
-namespace lgcast::viz {
+namespace visualtv::viz {
 
 namespace {
 
@@ -771,4 +771,4 @@ const EffectInfo* find_effect(const std::string& id) {
     return nullptr;
 }
 
-}  // namespace lgcast::viz
+}  // namespace visualtv::viz

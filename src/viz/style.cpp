@@ -15,7 +15,7 @@
 #include <unistd.h>
 #include <vector>
 
-namespace lgcast::viz {
+namespace visualtv::viz {
 
 namespace {
 
@@ -344,4 +344,4 @@ std::optional<SongStyle> song_style(const std::string& path, bool online) {
     return s;
 }
 
-}  // namespace lgcast::viz
+}  // namespace visualtv::viz

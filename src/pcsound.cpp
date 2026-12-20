@@ -13,13 +13,13 @@
 #include <mutex>
 #endif
 
-namespace lgcast {
+namespace visualtv {
 
 #ifdef _WIN32
 namespace {
 std::atomic<bool> g_mute{true};
-const char* kPipe = "\\\\.\\pipe\\lgcast-pcsound";
-const char* kPipeMute = "\\\\.\\pipe\\lgcast-pcsound-mute";
+const char* kPipe = "\\\\.\\pipe\\visualtv-pcsound";
+const char* kPipeMute = "\\\\.\\pipe\\visualtv-pcsound-mute";
 
 bool pipe_exists() {
     if (WaitNamedPipeA(kPipe, 1)) return true;
@@ -31,7 +31,7 @@ void ensure_server() {
     std::lock_guard<std::mutex> lk(mu);
     if (pipe_exists()) return;
     int fd = -1;
-    if (spawn_reader({sibling_executable("lgcast-audio"), "--serve"}, fd, cache_dir() + "/pcsound.log") <= 0) return;
+    if (spawn_reader({sibling_executable("visualtv-audio"), "--serve"}, fd, cache_dir() + "/pcsound.log") <= 0) return;
     if (fd >= 0) _close(fd);
     for (int i = 0; i < 60 && !pipe_exists(); ++i) std::this_thread::sleep_for(std::chrono::milliseconds(50));
 }
@@ -41,7 +41,7 @@ std::string mix_rate() {
     static std::once_flag once;
     std::call_once(once, [] {
         std::string out;
-        run_capture({sibling_executable("lgcast-audio"), "--format"}, out);
+        run_capture({sibling_executable("visualtv-audio"), "--format"}, out);
         rate = std::atoi(out.c_str()) > 0 ? trim(out) : "48000";
     });
     return rate;
@@ -56,7 +56,7 @@ void set_pc_sound_mute(bool on) { g_mute = on; }
 bool pc_sound_mute_supported() { return true; }
 void pc_sound_restore() {
     std::string out;
-    run_capture({sibling_executable("lgcast-audio"), "--unmute"}, out);
+    run_capture({sibling_executable("visualtv-audio"), "--unmute"}, out);
 }
 #else
 std::vector<std::string> pc_sound_input_args() {
@@ -70,4 +70,4 @@ bool pc_sound_mute_supported() { return false; }
 void pc_sound_restore() {}
 #endif
 
-}  // namespace lgcast
+}  // namespace visualtv

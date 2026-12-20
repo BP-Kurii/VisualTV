@@ -8,15 +8,15 @@
 //
 // Language files are searched in (later ones add/override entries):
 //   <program folder>/language            (Windows, development build)
-//   <program folder>/../share/lgcast/language   (Linux installation)
-//   <user data>/lgcast/language          (own / additional languages, no admin rights needed)
+//   <program folder>/../share/visualtv/language   (Linux installation)
+//   <user data>/visualtv/language          (own / additional languages, no admin rights needed)
 // Plugins may ship "<plugin file name>.<code>.json" next to their library (see plugins.cpp).
 // The chosen language ("" = system language) is kept in <config>/language.conf (written by the GUI).
 #include <initializer_list>
 #include <string>
 #include <vector>
 
-namespace lgcast::i18n {
+namespace visualtv::i18n {
 
 struct Language {
     std::string code;    // "de", "en", "ja" …
@@ -44,4 +44,4 @@ std::vector<std::string> dirs();          // language folders that exist
 // entries join the tables.
 void add_plugin_files(const std::string& base);
 
-}  // namespace lgcast::i18n
+}  // namespace visualtv::i18n

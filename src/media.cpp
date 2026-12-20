@@ -27,7 +27,7 @@
 #include <cstdlib>
 #include <cstring>
 
-namespace lgcast {
+namespace visualtv {
 
 namespace {
 
@@ -651,9 +651,9 @@ std::string DeviceCaps::summary() const {
 }
 
 // Internet radio / PC sound: endless, no duration, always streamed live.
-// The capture helper next to this program (lgcast-capture). Platform specific: on Windows this would
+// The capture helper next to this program (visualtv-capture). Platform specific: on Windows this would
 // become an ffmpeg ddagrab/WASAPI command line instead.
-static std::string capture_executable() { return sibling_executable("lgcast-capture"); }
+static std::string capture_executable() { return sibling_executable("visualtv-capture"); }
 
 static Plan plan_live(const std::string& entry, const PlanOptions& o) {
     if (starts_with(entry, "screen:")) {  // PC screen (+ sound) – the helper delivers a finished MPEG-TS stream
@@ -868,8 +868,8 @@ std::string display_name(const std::string& entry) {
 
 std::vector<std::string> live_input_args(const std::string& entry) {
     const std::string src = live_url(entry);
-    // phone via Bluetooth: its stream is moved to LG Cast's own silent output (gui/phoneaudio) – PC stays quiet
-    if (starts_with(src, "phone:")) return {"-f", "pulse", "-fragment_size", "4096", "-i", "lgcast_phone.monitor"};
+    // phone via Bluetooth: its stream is moved to VisualTV's own silent output (gui/phoneaudio) – PC stays quiet
+    if (starts_with(src, "phone:")) return {"-f", "pulse", "-fragment_size", "4096", "-i", "visualtv_phone.monitor"};
     if (starts_with(src, "pulse:")) {
         const std::string mon = src.substr(6);
         if (mon.empty() || mon == "default") return pc_sound_input_args();  // everything the PC plays (Linux/Windows)
@@ -1092,7 +1092,7 @@ bool is_streamed(const Plan& p) {
     return p.mode == Mode::Remux || p.mode == Mode::Transcode || p.mode == Mode::Visualize;
 }
 
-static std::string viz_executable() { return sibling_executable("lgcast-viz"); }
+static std::string viz_executable() { return sibling_executable("visualtv-viz"); }
 
 // Filter option values can't safely contain arbitrary paths (':' '\'' '[' …)
 static std::string subtitle_link(const std::string& source) { return filter_safe_path(source); }
@@ -1226,10 +1226,10 @@ std::string didl_metadata(const Plan& p, const std::string& url, const std::stri
            "xmlns:dc=\"http://purl.org/dc/elements/1.1/\" "
            "xmlns:upnp=\"urn:schemas-upnp-org:metadata-1-0/upnp/\" "
            "xmlns:dlna=\"urn:schemas-dlna-org:metadata-1-0/\">"
-           "<item id=\"lgcast-1\" parentID=\"0\" restricted=\"1\">"
+           "<item id=\"visualtv-1\" parentID=\"0\" restricted=\"1\">"
            "<dc:title>" + xml_escape(title) + "</dc:title>"
            "<upnp:class>" + p.upnp_class + "</upnp:class>" + res +
            "</item></DIDL-Lite>";
 }
 
-}  // namespace lgcast
+}  // namespace visualtv

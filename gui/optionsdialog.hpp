@@ -112,6 +112,6 @@ private:
     bool addPending_ = false;
 };
 
-// Autostart entry (~/.config/autostart/lgcast-gui.desktop)
+// Autostart entry (~/.config/autostart/visualtv-gui.desktop)
 bool autostartEnabled();
 bool setAutostart(bool on);

@@ -7,7 +7,7 @@
 #include <cmath>
 #include <vector>
 
-namespace lgcast::viz {
+namespace visualtv::viz {
 
 static void fft(std::vector<std::complex<float>>& a) {
     const size_t n = a.size();
@@ -224,4 +224,4 @@ bool PcmFeeder::step(long long now_frames, double dt, double t, Analysis& out) {
     return true;
 }
 
-}  // namespace lgcast::viz
+}  // namespace visualtv::viz

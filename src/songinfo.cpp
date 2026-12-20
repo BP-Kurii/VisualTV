@@ -17,11 +17,11 @@
 #include <thread>
 #include <vector>
 
-namespace lgcast {
+namespace visualtv {
 
 namespace {
 
-const char* const kAgent = "LGCast/1.0 (DLNA media streamer; song details)";
+const char* const kAgent = "VisualTV/1.0 (DLNA media streamer; song details)";
 
 // MusicBrainz allows one request per second per client
 std::mutex g_rate;
@@ -299,4 +299,4 @@ std::optional<SongInfo> song_info(const std::string& artist, const std::string& 
     return r;
 }
 
-}  // namespace lgcast
+}  // namespace visualtv

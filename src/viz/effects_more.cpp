@@ -7,7 +7,7 @@
 #include <cmath>
 #include <vector>
 
-namespace lgcast::viz::fx {
+namespace visualtv::viz::fx {
 
 namespace {
 
@@ -628,4 +628,4 @@ std::unique_ptr<Effect> make_fire() { return std::make_unique<Fire>(); }
 std::unique_ptr<Effect> make_blackhole() { return std::make_unique<BlackHole>(); }
 std::unique_ptr<Effect> make_synthwave() { return std::make_unique<Synthwave>(); }
 
-}  // namespace lgcast::viz::fx
+}  // namespace visualtv::viz::fx

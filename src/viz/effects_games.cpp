@@ -14,7 +14,7 @@
 #include <cstdio>
 #include <vector>
 
-namespace lgcast::viz::fx {
+namespace visualtv::viz::fx {
 
 namespace {
 
@@ -1155,4 +1155,4 @@ private:
 std::unique_ptr<Effect> make_orbs() { return std::make_unique<Orbs>(); }
 std::unique_ptr<Effect> make_shooter() { return std::make_unique<Shooter>(); }
 
-}  // namespace lgcast::viz::fx
+}  // namespace visualtv::viz::fx

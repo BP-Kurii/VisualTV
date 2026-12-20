@@ -9,7 +9,7 @@
 #include <cstdio>
 #include <unistd.h>
 
-namespace lgcast::viz {
+namespace visualtv::viz {
 
 float GrayImage::sample(float x, float y) const {
     int ix = int(std::floor(x)), iy = int(std::floor(y));
@@ -99,4 +99,4 @@ std::pair<std::string, std::string> artist_title(const std::string& path) {
     return {artist, title};
 }
 
-}  // namespace lgcast::viz
+}  // namespace visualtv::viz

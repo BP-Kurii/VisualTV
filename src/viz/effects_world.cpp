@@ -7,7 +7,7 @@
 #include <cmath>
 #include <vector>
 
-namespace lgcast::viz::fx {
+namespace visualtv::viz::fx {
 
 namespace {
 
@@ -987,4 +987,4 @@ std::unique_ptr<Effect> make_neoncity() { return std::make_unique<NeonCity>(); }
 std::unique_ptr<Effect> make_pulsar() { return std::make_unique<Pulsar>(); }
 std::unique_ptr<Effect> make_rhythmrun() { return std::make_unique<RhythmRun>(); }
 
-}  // namespace lgcast::viz::fx
+}  // namespace visualtv::viz::fx

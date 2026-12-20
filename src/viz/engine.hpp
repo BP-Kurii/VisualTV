@@ -20,7 +20,7 @@
 #include <string>
 #include <vector>
 
-namespace lgcast::viz {
+namespace visualtv::viz {
 
 struct EngineSettings {
     int width = 1280, height = 720;
@@ -159,4 +159,4 @@ private:
     const Canvas& post(const Canvas& src, const Analysis& a, double t, const View& v);
 };
 
-}  // namespace lgcast::viz
+}  // namespace visualtv::viz

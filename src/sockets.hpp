@@ -16,7 +16,7 @@
 #ifndef SOCK_CLOEXEC
 #define SOCK_CLOEXEC 0
 #endif
-namespace lgcast {
+namespace visualtv {
 inline bool winsock_started() {
     static const bool ok = [] { WSADATA d; return WSAStartup(MAKEWORD(2, 2), &d) == 0; }();
     return ok;
@@ -44,7 +44,7 @@ inline int sock_open(int domain, int type, int proto) {
     SetHandleInformation(HANDLE(s), HANDLE_FLAG_INHERIT, 0);  // like SOCK_CLOEXEC
     return int(s);
 }
-}  // namespace lgcast
+}  // namespace visualtv
 #else
 #include <arpa/inet.h>
 #include <cerrno>
@@ -55,7 +55,7 @@ inline int sock_open(int domain, int type, int proto) {
 #include <sys/socket.h>
 #include <sys/time.h>
 #include <unistd.h>
-namespace lgcast {
+namespace visualtv {
 inline int sock_close(int fd) { return ::close(fd); }
 inline int sock_poll(pollfd* p, unsigned n, int timeout_ms) { return ::poll(p, nfds_t(n), timeout_ms); }
 inline bool sock_would_block() { return errno == EINPROGRESS || errno == EAGAIN || errno == EWOULDBLOCK; }
@@ -70,13 +70,13 @@ inline void sock_timeout(int fd, int opt, int ms) {
 }
 inline int sock_accept(int listen_fd) { return ::accept4(listen_fd, nullptr, nullptr, SOCK_CLOEXEC); }
 inline int sock_open(int domain, int type, int proto) { return ::socket(domain, type | SOCK_CLOEXEC, proto); }
-}  // namespace lgcast
+}  // namespace visualtv
 #endif
 
-namespace lgcast {
+namespace visualtv {
 // receive (SO_RCVTIMEO) and send (SO_SNDTIMEO) timeout
 inline void sock_timeouts(int fd, int ms) {
     sock_timeout(fd, SO_RCVTIMEO, ms);
     sock_timeout(fd, SO_SNDTIMEO, ms);
 }
-}  // namespace lgcast
+}  // namespace visualtv

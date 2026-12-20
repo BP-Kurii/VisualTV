@@ -9,7 +9,7 @@
 #include <cmath>
 #include <vector>
 
-namespace lgcast::viz::fx {
+namespace visualtv::viz::fx {
 
 namespace {
 
@@ -530,4 +530,4 @@ std::unique_ptr<Effect> make_liquidmetal() { return std::make_unique<LiquidMetal
 std::unique_ptr<Effect> make_fractal() { return std::make_unique<Fractal>(); }
 std::unique_ptr<Effect> make_cubewall() { return std::make_unique<CubeWall>(); }
 
-}  // namespace lgcast::viz::fx
+}  // namespace visualtv::viz::fx

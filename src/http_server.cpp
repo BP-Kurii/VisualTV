@@ -21,9 +21,9 @@
 #include <cstdio>
 #include <ctime>
 
-namespace lgcast {
+namespace visualtv {
 
-// One line per request in ~/.cache/lgcast/http.log (how the TV reads the stream).
+// One line per request in ~/.cache/visualtv/http.log (how the TV reads the stream).
 static void http_log(const std::string& line) {
     static std::mutex mu;
     std::lock_guard<std::mutex> lk(mu);
@@ -119,7 +119,7 @@ void HttpServer::accept_loop() {
 
 std::string HttpServer::common_headers(const Plan& p) const {
     std::string h;
-    h += "Server: Linux/1.0 UPnP/1.0 DLNADOC/1.50 lgcast/1.0\r\n";
+    h += "Server: Linux/1.0 UPnP/1.0 DLNADOC/1.50 visualtv/1.0\r\n";
     h += "Content-Type: " + p.mime + "\r\n";
     h += "contentFeatures.dlna.org: " + content_features(p) + "\r\n";
     h += std::string("transferMode.dlna.org: ") + (p.kind == Kind::Image ? "Interactive" : "Streaming") + "\r\n";
@@ -616,4 +616,4 @@ void HttpServer::produce(std::shared_ptr<Shared> sh, std::vector<std::string> ar
     producers_cv_.notify_all();
 }
 
-}  // namespace lgcast
+}  // namespace visualtv

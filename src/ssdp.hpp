@@ -5,7 +5,7 @@
 #include <string>
 #include <vector>
 
-namespace lgcast {
+namespace visualtv {
 
 struct DeviceInfo {
     std::string location;       // URL of the device description
@@ -31,4 +31,4 @@ struct ProbeResult {
 };
 ProbeResult probe_device(const std::string& address, int timeout_ms = 2000);
 
-}  // namespace lgcast
+}  // namespace visualtv

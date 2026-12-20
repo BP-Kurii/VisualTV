@@ -1,20 +1,20 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 Patrick Baumgartner
-// lgcast-audio.exe – PC sound on Windows (the counterpart of PulseAudio's "monitor" on Linux).
+// visualtv-audio.exe – PC sound on Windows (the counterpart of PulseAudio's "monitor" on Linux).
 //
 // Records what the PC plays via WASAPI loopback (built into Windows, nothing to install) and hands it out as
 // raw PCM (32-bit float, stereo, the device's sample rate) over named pipes, which ffmpeg reads like a file:
 //
-//   \\.\pipe\lgcast-pcsound        PC keeps playing
-//   \\.\pipe\lgcast-pcsound-mute   PC speakers muted while at least one such reader is connected
+//   \\.\pipe\visualtv-pcsound        PC keeps playing
+//   \\.\pipe\visualtv-pcsound-mute   PC speakers muted while at least one such reader is connected
 //
 // Loopback taps the mix *before* the master volume/mute, so the TV still gets full sound while the PC is muted.
 // Each reader gets its own capture (TV stream and the preview in the window can read at the same time).
 // While nothing plays Windows delivers no data – silence is filled in so the stream to the TV keeps going.
 //
-//   lgcast-audio --serve     run the pipe server (started by LG Cast on demand; one instance per user session)
-//   lgcast-audio --format    print the sample rate ffmpeg has to be told ("48000")
-//   lgcast-audio --unmute    undo a mute left behind by a crash (marker file in the cache)
+//   visualtv-audio --serve     run the pipe server (started by VisualTV on demand; one instance per user session)
+//   visualtv-audio --format    print the sample rate ffmpeg has to be told ("48000")
+//   visualtv-audio --unmute    undo a mute left behind by a crash (marker file in the cache)
 #include <windows.h>
 #include <audioclient.h>
 #include <endpointvolume.h>
@@ -49,7 +49,7 @@ std::wstring marker_path() {
     wchar_t buf[MAX_PATH * 2];
     DWORD n = GetEnvironmentVariableW(L"LOCALAPPDATA", buf, DWORD(std::size(buf)));
     std::wstring dir = (n > 0 && n < std::size(buf)) ? std::wstring(buf, n) : L".";
-    dir += L"\\lgcast";
+    dir += L"\\visualtv";
     CreateDirectoryW(dir.c_str(), nullptr);
     dir += L"\\cache";
     CreateDirectoryW(dir.c_str(), nullptr);
@@ -78,7 +78,7 @@ void mute_reader(bool add) {
             vol->GetMute(&g_was_muted);
             if (!g_was_muted) {
                 vol->SetMute(TRUE, nullptr);
-                // marker: if LG Cast is ended hard now, the next start gives the PC its sound back
+                // marker: if VisualTV is ended hard now, the next start gives the PC its sound back
                 HANDLE f = CreateFileW(marker_path().c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, 0, nullptr);
                 if (f != INVALID_HANDLE_VALUE) CloseHandle(f);
             }
@@ -152,7 +152,7 @@ void serve_reader(HANDLE pipe, bool mute) {
         // step by step, so the log (pcsound.log) says what failed
         const char* step = "";
         auto check = [&](HRESULT hr, const char* what) {
-            if (FAILED(hr)) { step = what; std::fprintf(stderr, "lgcast-audio: %s failed (0x%08lx)\n", what, (unsigned long)hr); }
+            if (FAILED(hr)) { step = what; std::fprintf(stderr, "visualtv-audio: %s failed (0x%08lx)\n", what, (unsigned long)hr); }
             return SUCCEEDED(hr);
         };
         bool ok = check(CoCreateInstance(__uuidof(MMDeviceEnumerator), nullptr, CLSCTX_ALL, __uuidof(IMMDeviceEnumerator), (void**)&en), "MMDeviceEnumerator") &&
@@ -206,7 +206,7 @@ void serve_reader(HANDLE pipe, bool mute) {
             client->Stop();
             if (mute) mute_reader(false);
         }
-        else if (GetEnvironmentVariableA("LGCAST_AUDIO_FAKE", nullptr, 0) > 0) {
+        else if (GetEnvironmentVariableA("VISUALTV_AUDIO_FAKE", nullptr, 0) > 0) {
             // test aid (e.g. under Wine, which has no loopback): 440 Hz tone at real-time pace, same format
             std::vector<float> out(480 * 2);
             const auto t0 = std::chrono::steady_clock::now();
@@ -229,7 +229,7 @@ void serve_reader(HANDLE pipe, bool mute) {
     CoUninitialize();
 }
 
-// accept readers on one pipe name forever; false if another lgcast-audio already serves it
+// accept readers on one pipe name forever; false if another visualtv-audio already serves it
 bool serve_pipe(const wchar_t* name, bool mute) {
     bool first = true;
     for (;;) {
@@ -276,14 +276,14 @@ int main(int argc, char** argv) {
         return 0;
     }
     if (mode != "--serve") {
-        std::fprintf(stderr, "lgcast-audio --serve | --format | --unmute\n");
+        std::fprintf(stderr, "visualtv-audio --serve | --format | --unmute\n");
         return 2;
     }
-    // already served (another LG Cast / CLI started it)? then this instance is not needed
-    if (WaitNamedPipeW(L"\\\\.\\pipe\\lgcast-pcsound", 1) || GetLastError() == ERROR_SEM_TIMEOUT) return 0;
+    // already served (another VisualTV / CLI started it)? then this instance is not needed
+    if (WaitNamedPipeW(L"\\\\.\\pipe\\visualtv-pcsound", 1) || GetLastError() == ERROR_SEM_TIMEOUT) return 0;
     unmute_if_left_behind();
-    std::thread muted([] { serve_pipe(L"\\\\.\\pipe\\lgcast-pcsound-mute", true); });
-    const bool ok = serve_pipe(L"\\\\.\\pipe\\lgcast-pcsound", false);
+    std::thread muted([] { serve_pipe(L"\\\\.\\pipe\\visualtv-pcsound-mute", true); });
+    const bool ok = serve_pipe(L"\\\\.\\pipe\\visualtv-pcsound", false);
     if (!ok) {  // another instance serves already
         TerminateProcess(GetCurrentProcess(), 0);
     }

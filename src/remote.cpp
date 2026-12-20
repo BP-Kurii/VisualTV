@@ -17,7 +17,7 @@
 #include <sstream>
 #include <unistd.h>
 
-namespace lgcast {
+namespace visualtv {
 
 namespace {
 bool port_open(const std::string& ip, int port, int timeout_ms = 700) {
@@ -37,8 +37,8 @@ std::optional<HttpResponse> udap_post(const std::string& ip, const std::string& 
 
 std::string remote_kind_name(RemoteKind k) {
     switch (k) {
-        case RemoteKind::LgNetcast: return "LG NetCast";
-        case RemoteKind::LgWebos: return "LG webOS";
+        case RemoteKind::VtNetcast: return "LG NetCast";
+        case RemoteKind::VtWebos: return "LG webOS";
         case RemoteKind::Samsung: return "Samsung";
         case RemoteKind::Panasonic: return "Panasonic";
         default: return "";
@@ -46,7 +46,7 @@ std::string remote_kind_name(RemoteKind k) {
 }
 
 RemoteKind remote_kind_from_name(const std::string& n) {
-    for (RemoteKind k : {RemoteKind::LgNetcast, RemoteKind::LgWebos, RemoteKind::Samsung, RemoteKind::Panasonic})
+    for (RemoteKind k : {RemoteKind::VtNetcast, RemoteKind::VtWebos, RemoteKind::Samsung, RemoteKind::Panasonic})
         if (remote_kind_name(k) == n) return k;
     return RemoteKind::None;
 }
@@ -56,13 +56,13 @@ RemoteInfo detect_remote(const std::string& ip) {
     if (port_open(ip, 8080)) {
         auto res = http_request("GET", "http://" + ip + ":8080/udap/api/data?target=rootservice.xml", {{"User-Agent", "UDAP/2.0"}}, "", 2500);
         if (res && res->status == 200 && res->body.find("netrcu") != std::string::npos) {
-            r.kind = RemoteKind::LgNetcast;
+            r.kind = RemoteKind::VtNetcast;
             r.needs_pairing = true;
             r.can_power_off = true;
             return r;
         }
     }
-    if (port_open(ip, 3000) || port_open(ip, 3001)) { r.kind = RemoteKind::LgWebos; r.needs_pairing = true; return r; }
+    if (port_open(ip, 3000) || port_open(ip, 3001)) { r.kind = RemoteKind::VtWebos; r.needs_pairing = true; return r; }
     if (port_open(ip, 8002) || port_open(ip, 8001)) { r.kind = RemoteKind::Samsung; r.needs_pairing = true; return r; }
     if (port_open(ip, 55000)) { r.kind = RemoteKind::Panasonic; r.can_power_off = true; return r; }
     return r;
@@ -172,10 +172,10 @@ bool wake_on_lan(const std::string& mac) {
 
 bool power_off(const std::string& ip, RemoteKind kind, const std::string& code) {
     switch (kind) {
-        case RemoteKind::LgNetcast: return netcast_key(ip, code, kNetcastPower);
+        case RemoteKind::VtNetcast: return netcast_key(ip, code, kNetcastPower);
         case RemoteKind::Panasonic: return panasonic_key(ip, "NRC_POWER-ONOFF");
         default: return false;
     }
 }
 
-}  // namespace lgcast
+}  // namespace visualtv

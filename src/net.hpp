@@ -7,7 +7,7 @@
 #include <utility>
 #include <vector>
 
-namespace lgcast {
+namespace visualtv {
 
 struct Url {
     std::string host;
@@ -41,4 +41,4 @@ std::string resolve_ipv4(const std::string& host, bool* only_v6 = nullptr);
 // Send all bytes; false on error.
 bool send_all(int fd, const char* data, size_t len);
 
-}  // namespace lgcast
+}  // namespace visualtv

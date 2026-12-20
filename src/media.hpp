@@ -7,7 +7,7 @@
 #include <string>
 #include <vector>
 
-namespace lgcast {
+namespace visualtv {
 
 enum class Kind { Image, Video, Audio };
 enum class Mode {
@@ -15,7 +15,7 @@ enum class Mode {
     Converted,  // image converted once to a cached JPEG
     Remux,      // video copied, audio re-encoded, streamed as MPEG-TS
     Transcode,  // full live transcode to H.264/AAC MPEG-TS (or MP3 for audio)
-    Visualize,  // audio rendered as music visualization video (lgcast-viz)
+    Visualize,  // audio rendered as music visualization video (visualtv-viz)
 };
 // What a renderer accepts: its DLNA protocol list (ConnectionManager::GetProtocolInfo) plus known quirks.
 // The list is reliable for containers/MIME types, not for codecs or resolutions (a 2013 LG lists only a
@@ -43,7 +43,7 @@ struct PlanOptions {
     int sub_pos = 0;          // 0 bottom, 1 a bit higher, 2 higher
     int max_width = 1920;
     int max_height = 1080;
-    // lgcast-viz options for audio files; empty = visualization disabled (plain audio)
+    // visualtv-viz options for audio files; empty = visualization disabled (plain audio)
     std::vector<std::string> viz_args;
     std::string encoder = "auto";  // H.264 encoder for live transcoding: auto | nvenc | cpu
     bool normalize = false;        // music: loudness normalisation (EBU R128)
@@ -82,7 +82,7 @@ struct Plan {
     std::string mime;
     std::string dlna_pn;     // DLNA profile name, may be empty
     std::string upnp_class;
-    std::vector<std::string> stream_args;  // streamed modes: ffmpeg codec/output args / lgcast-viz options
+    std::vector<std::string> stream_args;  // streamed modes: ffmpeg codec/output args / visualtv-viz options
     // video files: tracks and what was selected (stream_command builds -map / filters from these)
     std::vector<Track> audio_tracks, subtitle_tracks;
     std::vector<Chapter> chapters;
@@ -172,10 +172,10 @@ struct H264Params {
 };
 std::vector<std::string> h264_args(const std::string& encoder, const H264Params& p);
 std::string mode_name(Mode m);
-bool is_streamed(const Plan& p);           // produced live by ffmpeg / lgcast-viz
+bool is_streamed(const Plan& p);           // produced live by ffmpeg / visualtv-viz
 // Full command line producing the live stream on stdout, starting at `ss` seconds.
 std::vector<std::string> stream_command(const Plan& p, double ss);
 std::string content_features(const Plan& p);  // value for contentFeatures.dlna.org / 4th protocolInfo field
 std::string didl_metadata(const Plan& p, const std::string& url, const std::string& title);
 
-}  // namespace lgcast
+}  // namespace visualtv

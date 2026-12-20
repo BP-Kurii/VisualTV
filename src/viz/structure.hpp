@@ -13,7 +13,7 @@
 #include <string>
 #include <vector>
 
-namespace lgcast::viz {
+namespace visualtv::viz {
 
 // Per-hop audio features (dB): low end (40–160 Hz), loudness, highs (2–8 kHz).
 struct StructFeatures {
@@ -65,4 +65,4 @@ private:
     SongMap map_;
 };
 
-}  // namespace lgcast::viz
+}  // namespace visualtv::viz

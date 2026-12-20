@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 Patrick Baumgartner
-// lgcast-viz – renders a beat-reactive music visualization for an audio file and
+// visualtv-viz – renders a beat-reactive music visualization for an audio file and
 // streams it (with the music) as H.264/AAC MPEG-TS to stdout, ready for the TV.
 //
-//   lgcast-viz --input song.mp3 [--input next.mp3 … --crossfade 6 [--durations 241.5,198.2,…]]
+//   visualtv-viz --input song.mp3 [--input next.mp3 … --crossfade 6 [--durations 241.5,198.2,…]]
 //              [--ss 0] [--width 1280 --height 720 --fps 30]
 //              [--mode fixed|random|cycle] [--preset tunnel] [--pool tunnel,plasma] [--cycle 30]
 //              [--palette theme|rainbow|fire|ice|neon|sunset|…|random]  (all: see palette_names()) [--accent ff2bd6 --accent2 00e5ff]
@@ -61,8 +61,8 @@
 #endif
 #endif
 
-using namespace lgcast;
-using namespace lgcast::viz;
+using namespace visualtv;
+using namespace visualtv::viz;
 
 static volatile sig_atomic_t g_quit = 0;
 
@@ -236,9 +236,9 @@ static double probe_duration(const std::string& file) {
 }
 
 int main(int argc, char** argv) {
-    lgcast::use_tools_dir();  // LG Cast's own ffmpeg (set up from the GUI) comes first
-    lgcast::i18n::init();      // language: configured / system (language/<code>.json)
-    lgcast::plugins::all();    // load plugins (and their translations) once, before threads start
+    visualtv::use_tools_dir();  // VisualTV's own ffmpeg (set up from the GUI) comes first
+    visualtv::i18n::init();      // language: configured / system (language/<code>.json)
+    visualtv::plugins::all();    // load plugins (and their translations) once, before threads start
     std::string out_file, quality = "balanced", enc_pref = "auto";
     double rampSec = 10;
     std::vector<std::string> inputs;
@@ -308,12 +308,12 @@ int main(int argc, char** argv) {
             for (auto& e : effects()) std::printf("%s\t%s\t%s\n", e.id.c_str(), e.name.c_str(), e.description.c_str());
             return 0;
         } else {
-            std::fprintf(stderr, "lgcast-viz: unknown option %s\n", a.c_str());
+            std::fprintf(stderr, "visualtv-viz: unknown option %s\n", a.c_str());
             return 2;
         }
     }
     if (inputs.empty()) {
-        std::fprintf(stderr, "lgcast-viz: --input is missing\n");
+        std::fprintf(stderr, "visualtv-viz: --input is missing\n");
         return 2;
     }
     const std::string input = inputs.front();
@@ -342,7 +342,7 @@ int main(int argc, char** argv) {
     }
     if (structure) {  // calibration aid: the song map of the (first) file
         auto f = song_features(input);
-        if (!f) { std::fprintf(stderr, "lgcast-viz: analysis failed\n"); return 1; }
+        if (!f) { std::fprintf(stderr, "visualtv-viz: analysis failed\n"); return 1; }
         SongMap m = segment(*f, 0, true);
         auto mmss = [](double t) { char b[16]; std::snprintf(b, sizeof b, "%d:%05.2f", int(t / 60), t - 60 * int(t / 60)); return std::string(b); };
         static const char* kinds[] = {"Pause", "Break", "Drop"};
@@ -369,7 +369,7 @@ int main(int argc, char** argv) {
     if (es.height > 1080 && !raw) fps = std::min(fps, 30);
 
 #ifdef _WIN32
-    // binary stdout/stdin (else every \n in the MPEG-TS stream becomes \r\n); LG Cast ends us with
+    // binary stdout/stdin (else every \n in the MPEG-TS stream becomes \r\n); VisualTV ends us with
     // TerminateProcess, Ctrl+C sets g_quit – a watchdog then ends the process after 3 s if a pipe blocks
     _setmode(_fileno(stdout), _O_BINARY);
     _setmode(_fileno(stdin), _O_BINARY);
@@ -420,7 +420,7 @@ int main(int argc, char** argv) {
     std::unique_ptr<FifoWriter> audioOut;
     if (live && !raw && bench <= 0 && !analyze) {
 #ifdef _WIN32
-        fifo = "\\\\.\\pipe\\lgcast-viz-" + std::to_string(getpid());
+        fifo = "\\\\.\\pipe\\visualtv-viz-" + std::to_string(getpid());
         HANDLE pipe = FifoWriter::create(fifo);
         if (pipe == INVALID_HANDLE_VALUE) { std::fprintf(stderr, "named pipe failed\n"); return 1; }
         audioOut = std::make_unique<FifoWriter>(fifo);
@@ -482,7 +482,7 @@ int main(int argc, char** argv) {
         // 3D needs the frame-packing SEI so the TV switches automatically – only x264 can write it
         if (es.stereo != "off") hp.frame_packing = es.stereo == "tab" ? "4" : "3";
         const std::string encoder = choose_h264_encoder(enc_pref, hp, es.stereo != "off");
-        std::fprintf(stderr, "lgcast-viz: H.264 encoder %s (requested: %s)\n", encoder.c_str(), enc_pref.c_str());
+        std::fprintf(stderr, "visualtv-viz: H.264 encoder %s (requested: %s)\n", encoder.c_str(), enc_pref.c_str());
         std::vector<std::string> enc = {"ffmpeg", "-hide_banner", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "yuv420p",
                                         "-video_size", size, "-framerate", std::to_string(fps)};
         // live: no probing of the inputs (format/rate are known). ffmpeg would read audio from the FIFO before

@@ -8,7 +8,7 @@
 #include <string>
 #include <vector>
 
-namespace lgcast::viz {
+namespace visualtv::viz {
 
 struct ColorImage {
     int w = 0, h = 0;
@@ -33,4 +33,4 @@ std::vector<LyricLine> parse_lrc(const std::string& text);
 // Local .lrc, else (online) from the cache or downloaded from lrclib.net (needs curl). Blocks – call in the background.
 std::vector<LyricLine> find_lyrics(const std::string& path, bool online);
 
-}  // namespace lgcast::viz
+}  // namespace visualtv::viz

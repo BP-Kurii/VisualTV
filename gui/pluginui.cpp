@@ -22,7 +22,7 @@
 #include <QVBoxLayout>
 #include <cmath>
 
-namespace pl = lgcast::plugins;
+namespace pl = visualtv::plugins;
 
 namespace {
 
@@ -39,7 +39,7 @@ const pl::Extension* findExt(const QString& key) {
             if (qs(x.key) == key) return &x;
     return nullptr;
 }
-bool needsRestart(uint32_t type) { return type == LG_EXT_MEDIA_FILTER; }
+bool needsRestart(uint32_t type) { return type == VT_EXT_MEDIA_FILTER; }
 // texts of plugins in the chosen language: "<plugin id>.name", "<plugin id>/<ext id>.name", "<…>/<param id>.label" …,
 // with the plugin's own text as fallback
 QString pluginName(const pl::Plugin& p) { return T(p.id + ".name", p.name); }
@@ -58,20 +58,20 @@ QStringList paramChoices(const pl::Param& p) {
 
 bool hasMainParams(const pl::Extension& x) {
     for (const auto& q : x.params)
-        if (q.flags & LG_PARAM_MAIN_WINDOW) return true;
+        if (q.flags & VT_PARAM_MAIN_WINDOW) return true;
     return false;
 }
 
 }  // namespace
 
 QString paramText(const pl::Param& p, float v) {
-    if (p.kind == LG_PARAM_SWITCH) return v > 0.5f ? T("plugins.value.on") : T("plugins.value.off");
-    if (p.kind == LG_PARAM_CHOICE) {
+    if (p.kind == VT_PARAM_SWITCH) return v > 0.5f ? T("plugins.value.on") : T("plugins.value.off");
+    if (p.kind == VT_PARAM_CHOICE) {
         const int i = int(std::lround(v));
         const QStringList choices = paramChoices(p);
         return i >= 0 && i < choices.size() ? choices[i] : QString::number(i);
     }
-    QString t = QLocale(QString::fromStdString(lgcast::i18n::current()))  // decimal separator of the chosen language
+    QString t = QLocale(QString::fromStdString(visualtv::i18n::current()))  // decimal separator of the chosen language
                     .toString(double(v), 'f', p.decimals);
     if (p.min < 0 && v > 0) t.prepend('+');
     if (!p.unit.empty()) t += (p.unit == "×" ? QString() : QStringLiteral(" ")) + paramUnit(p);
@@ -82,7 +82,7 @@ QWidget* paramEditor(const pl::Param& p, QWidget* parent, const std::function<vo
     const float v = pl::param_value(p);
     auto* w = new QWidget(parent);
     if (!p.description.empty()) w->setToolTip(paramDescription(p));
-    if (p.kind == LG_PARAM_SWITCH) {
+    if (p.kind == VT_PARAM_SWITCH) {
         auto* l = new QHBoxLayout(w);
         l->setContentsMargins(0, 0, 0, 0);
         auto* cb = new QCheckBox(paramLabel(p), w);
@@ -91,7 +91,7 @@ QWidget* paramEditor(const pl::Param& p, QWidget* parent, const std::function<vo
         l->addWidget(cb);
         return w;
     }
-    if (p.kind == LG_PARAM_CHOICE) {
+    if (p.kind == VT_PARAM_CHOICE) {
         auto* l = new QHBoxLayout(w);
         l->setContentsMargins(0, 0, 0, 0);
         l->addWidget(new QLabel(paramLabel(p), w));
@@ -212,11 +212,11 @@ PluginsPage::PluginsPage(QWidget* parent) : QWidget(parent) {
         bool restart = false, later = false;
         if (const pl::Extension* x = findExt(key)) {
             restart = needsRestart(x->type);
-            later = x->type == LG_EXT_VISUALIZATION || x->type == LG_EXT_THEME;
+            later = x->type == VT_EXT_VISUALIZATION || x->type == VT_EXT_THEME;
         } else if (const pl::Plugin* p = findPlugin(key)) {
             for (const auto& x : p->ext) {
                 restart |= needsRestart(x.type);
-                later |= x.type == LG_EXT_VISUALIZATION || x.type == LG_EXT_THEME;
+                later |= x.type == VT_EXT_VISUALIZATION || x.type == VT_EXT_THEME;
             }
         }
         fill();
@@ -285,7 +285,7 @@ void PluginsPage::showDetails() {
     if (const pl::Extension* x = findExt(key)) {
         QString h = QStringLiteral("<h3>%1</h3><p>%2</p><p style='opacity:.7'>%3</p>")
                         .arg(extName(*x).toHtmlEscaped(), extDescription(*x).toHtmlEscaped(), QString::fromUtf8(pl::type_name(x->type)));
-        if (x->type == LG_EXT_MEDIA_FILTER)
+        if (x->type == VT_EXT_MEDIA_FILTER)
             h += QStringLiteral("<p style='opacity:.7'>%1</p>").arg(T("plugins.info.filter_converts"));
         if (hasMainParams(*x)) h += QStringLiteral("<p style='opacity:.7'>%1</p>").arg(T("plugins.info.main_window"));
         info_->setText(h);
@@ -295,7 +295,7 @@ void PluginsPage::showDetails() {
             settingsLay_->addWidget(t);
         }
         for (const auto& q : x->params) {
-            const bool restart = (q.flags & LG_PARAM_RESTART) && x->enabled;
+            const bool restart = (q.flags & VT_PARAM_RESTART) && x->enabled;
             const std::string pk = q.key;
             settingsLay_->addWidget(paramEditor(q, settings_, [this, pk, restart](float v) {
                 pl::set_param_value(pk, v);
@@ -354,7 +354,7 @@ void PluginBar::rebuild() {
             int mains = 0;
             const pl::Param* only = nullptr;
             for (const auto& q : x.params)
-                if (q.flags & LG_PARAM_MAIN_WINDOW) { ++mains; only = &q; }
+                if (q.flags & VT_PARAM_MAIN_WINDOW) { ++mains; only = &q; }
             if (mains == 1) text += QStringLiteral("  ") + paramText(*only, pl::param_value(*only));
             auto* b = new QPushButton(QStringLiteral("🎚  ") + text, this);
             b->setToolTip(extDescription(x) + QStringLiteral("\n") + T("plugins.bar.tip").arg(pluginName(p)));
@@ -395,7 +395,7 @@ void PluginBar::openPanel(const pl::Extension* x, QWidget* anchor) {
     l->addWidget(t);
     int sliders = 0;
     for (const auto& q : x->params)
-        if ((q.flags & LG_PARAM_MAIN_WINDOW) && q.kind == LG_PARAM_SLIDER) ++sliders;
+        if ((q.flags & VT_PARAM_MAIN_WINDOW) && q.kind == VT_PARAM_SLIDER) ++sliders;
     const bool vertical = sliders >= 5;  // equalizer: a row of vertical sliders
     auto* box = new QWidget(pop);
     QBoxLayout* bl = vertical ? static_cast<QBoxLayout*>(new QHBoxLayout(box)) : new QVBoxLayout(box);
@@ -403,10 +403,10 @@ void PluginBar::openPanel(const pl::Extension* x, QWidget* anchor) {
     bl->setSpacing(vertical ? 6 : 8);
     std::vector<std::pair<std::string, float>> defaults;
     for (const auto& q : x->params) {
-        if (!(q.flags & LG_PARAM_MAIN_WINDOW)) continue;
+        if (!(q.flags & VT_PARAM_MAIN_WINDOW)) continue;
         defaults.push_back({q.key, q.def});
         const std::string pk = q.key;
-        const bool restart = q.flags & LG_PARAM_RESTART;
+        const bool restart = q.flags & VT_PARAM_RESTART;
         auto* ed = paramEditor(q, box, [this, pk, restart](float v) {
             pl::set_param_value(pk, v);
             emit changed(restart);

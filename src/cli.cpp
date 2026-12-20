@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 Patrick Baumgartner
-// lgcast – command line helper (diagnostics / scripting). The desktop app is lgcast-gui.
+// visualtv – command line helper (diagnostics / scripting). The desktop app is visualtv-gui.
 #include "cast.hpp"
 #include "group_sync.hpp"
 #include "remote.hpp"
@@ -19,7 +19,7 @@
 #include <thread>
 #include <vector>
 
-using namespace lgcast;
+using namespace visualtv;
 
 static volatile sig_atomic_t g_quit = 0;
 
@@ -80,9 +80,9 @@ static int remote_cmd(int argc, char** argv) {
 }
 
 int main(int argc, char** argv) {
-    lgcast::use_tools_dir();  // LG Cast's own ffmpeg (set up from the GUI) comes first
-    lgcast::i18n::init();      // language: configured / system (language/<code>.json)
-    lgcast::plugins::all();    // load plugins (and their translations) once, before threads start
+    visualtv::use_tools_dir();  // VisualTV's own ffmpeg (set up from the GUI) comes first
+    visualtv::i18n::init();      // language: configured / system (language/<code>.json)
+    visualtv::plugins::all();    // load plugins (and their translations) once, before threads start
     if (argc < 2) { usage(); return 1; }
     if (std::string(argv[1]) == "remote") return remote_cmd(argc, argv);
     std::string cmd = argv[1];

@@ -7,7 +7,7 @@
 #include <random>
 #include <thread>
 
-namespace lgcast::viz {
+namespace visualtv::viz {
 
 Rgb hsv(float h, float s, float v) {
     h = h - std::floor(h);
@@ -359,4 +359,4 @@ Palette Palette::make(const std::string& scheme, const Rgb& a1, const Rgb& a2) {
     return p;
 }
 
-}  // namespace lgcast::viz
+}  // namespace visualtv::viz

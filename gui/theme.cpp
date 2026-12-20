@@ -34,9 +34,9 @@ void ThemeManager::build() {
          QColor(255, 255, 255, 170), QColor(120, 60, 0, 40), QColor("#e63946"), QColor("#f4a261"), QColor("#2b2118"),
          QColor("#7a6650"), QColor("#3a2a1c"), false},
     };
-    // themes from plugins (sdk/lgcast_plugin.h: LG_EXT_THEME)
-    for (const lgcast::plugins::Extension* x : lgcast::plugins::active(LG_EXT_THEME)) {
-        const auto* d = static_cast<const LgTheme*>(x->desc);
+    // themes from plugins (sdk/visualtv_plugin.h: VT_EXT_THEME)
+    for (const visualtv::plugins::Extension* x : visualtv::plugins::active(VT_EXT_THEME)) {
+        const auto* d = static_cast<const VtTheme*>(x->desc);
         const QString id = QStringLiteral("plugin:") + QString::fromStdString(x->key);
         auto c = [](uint32_t argb) { return QColor::fromRgba(argb); };
         themes_.push_back({id, T(x->key + ".name", x->name), c(d->bg_top), c(d->bg_bottom), c(d->blob_a), c(d->blob_b),

@@ -8,7 +8,7 @@
 #include <cmath>
 #include <vector>
 
-namespace lgcast::viz::fx {
+namespace visualtv::viz::fx {
 
 namespace {
 
@@ -700,4 +700,4 @@ std::unique_ptr<Effect> make_lasers() { return std::make_unique<Lasers>(); }
 std::unique_ptr<Effect> make_ocean() { return std::make_unique<Ocean>(); }
 std::unique_ptr<Effect> make_kaleido() { return std::make_unique<Kaleido>(); }
 
-}  // namespace lgcast::viz::fx
+}  // namespace visualtv::viz::fx

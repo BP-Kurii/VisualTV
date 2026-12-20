@@ -7,7 +7,7 @@
 #include <sys/types.h>
 #include <vector>
 
-namespace lgcast {
+namespace visualtv {
 
 std::string trim(const std::string& s);
 std::string lower(std::string s);
@@ -28,10 +28,13 @@ std::string url_encode(const std::string& s);
 
 std::string basename_of(const std::string& path);
 std::string extension_of(const std::string& path);  // lower-case, without dot
+// The app was called "LG Cast" before: moves the old lgcast folders (settings, cache, data) to the visualtv ones
+// once, if the new ones don't exist yet. Called by the dir functions below (and early by the GUI, before QSettings).
+void migrate_old_name();
 std::string cache_dir();                             // created if missing
 std::string config_dir();                            // created if missing
-// LG Cast's own copy of ffmpeg/ffprobe (set up from the GUI when the system has none):
-// Windows %LOCALAPPDATA%/lgcast/ffmpeg/bin, Linux ~/.local/share/lgcast/ffmpeg/bin (not created here)
+// VisualTV's own copy of ffmpeg/ffprobe (set up from the GUI when the system has none):
+// Windows %LOCALAPPDATA%/visualtv/ffmpeg/bin, Linux ~/.local/share/visualtv/ffmpeg/bin (not created here)
 std::string tools_dir();
 // Put tools_dir() in front of this process's PATH if it exists – every program calls this at start, so
 // "ffmpeg" / "ffprobe" (also in child processes) find that copy. Returns true if it was added.
@@ -48,7 +51,7 @@ pid_t spawn_reader(const std::vector<std::string>& argv, int& out_fd, const std:
 // Spawn a program whose stdin is a pipe (returned in `in_fd`); stdout is inherited.
 pid_t spawn_writer(const std::vector<std::string>& argv, int& in_fd, const std::string& stderr_file);
 
-// Path of a helper program next to this one ("lgcast-viz" → …/lgcast-viz[.exe]); just `name` (PATH) if not there.
+// Path of a helper program next to this one ("visualtv-viz" → …/visualtv-viz[.exe]); just `name` (PATH) if not there.
 std::string sibling_executable(const std::string& name);
 // A path ffmpeg can take as a filter option value (subtitles=filename=…): no ':' '\'' '[' … problems.
 std::string filter_safe_path(const std::string& path);
@@ -65,4 +68,4 @@ std::vector<uint32_t> utf8_codepoints(const std::string& s);
 void terminate_process(pid_t pid);
 int wait_process(pid_t pid);
 
-}  // namespace lgcast
+}  // namespace visualtv

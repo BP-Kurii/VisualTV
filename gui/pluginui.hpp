@@ -16,10 +16,10 @@ class QVBoxLayout;
 class QHBoxLayout;
 
 // Editor for one plugin setting (slider / switch / choice). onChange gets the new value on user edits.
-QWidget* paramEditor(const lgcast::plugins::Param& p, QWidget* parent, const std::function<void(float)>& onChange,
+QWidget* paramEditor(const visualtv::plugins::Param& p, QWidget* parent, const std::function<void(float)>& onChange,
                      bool vertical = false);
 // "1,50 ×" – value with unit, German decimal comma
-QString paramText(const lgcast::plugins::Param& p, float v);
+QString paramText(const visualtv::plugins::Param& p, float v);
 
 class PluginsPage : public QWidget {
     Q_OBJECT
@@ -53,6 +53,6 @@ signals:
     void changed(bool restartPlayback);
 
 private:
-    void openPanel(const lgcast::plugins::Extension* x, QWidget* anchor);
+    void openPanel(const visualtv::plugins::Extension* x, QWidget* anchor);
     QHBoxLayout* lay_;
 };

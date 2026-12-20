@@ -36,7 +36,7 @@ public:
     void openPluginPanel(int index);  // main-window plugin controls (screenshots)
     bool applyPluginLists();  // true: the visualizations changed
     MainWindow(Controller* controller, bool startHidden);
-    void handleRemote(const QJsonObject& msg);  // from a second "lgcast-gui" invocation
+    void handleRemote(const QJsonObject& msg);  // from a second "visualtv-gui" invocation
     void showAndRaise();
     void toggleVisible();
     void quitApp();
@@ -96,7 +96,7 @@ private:
     QLabel* nowTitle_ = nullptr;
     QLabel* nowInfo_ = nullptr;
     // internet radio: the stream's current title (ICY), shown instead of the station name
-    std::unique_ptr<lgcast::IcyWatcher> icy_;
+    std::unique_ptr<visualtv::IcyWatcher> icy_;
     QString station_, icyPath_;
     void onStreamTitle(const QString& streamTitle);
     QLabel* statusLine_ = nullptr;

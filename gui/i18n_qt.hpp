@@ -11,12 +11,12 @@
 #include <QPixmap>
 #include <QString>
 
-inline QString T(const char* id) { return QString::fromUtf8(lgcast::i18n::tr(id)); }
-inline QString T(const std::string& id, const std::string& fallback) { return QString::fromStdString(lgcast::i18n::tr_or(id, fallback)); }
+inline QString T(const char* id) { return QString::fromUtf8(visualtv::i18n::tr(id)); }
+inline QString T(const std::string& id, const std::string& fallback) { return QString::fromStdString(visualtv::i18n::tr_or(id, fallback)); }
 
 // Flag of a language: language/<code>.png if there is one, otherwise a drawn globe.
 inline QIcon languageIcon(const QString& code) {
-    for (const auto& d : lgcast::i18n::dirs()) {
+    for (const auto& d : visualtv::i18n::dirs()) {
         const QString f = QString::fromStdString(d) + "/" + code + ".png";
         if (QFile::exists(f)) return QIcon(f);
     }

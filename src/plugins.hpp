@@ -2,19 +2,19 @@
 // Copyright 2026 Patrick Baumgartner
 #pragma once
 // Plugins: shared libraries in the application's and the user's plugin folder that add visualizations,
-// themes, audio/video filters, slideshow transitions, photo filters and TV controls (see sdk/lgcast_plugin.h).
-// Every process (GUI, CLI, lgcast-viz) loads them on first use. Which plugins / extensions are switched
+// themes, audio/video filters, slideshow transitions, photo filters and TV controls (see sdk/visualtv_plugin.h).
+// Every process (GUI, CLI, visualtv-viz) loads them on first use. Which plugins / extensions are switched
 // off is kept in <config>/plugins.conf, written by the GUI's options window.
-#include "../sdk/lgcast_plugin.h"
+#include "../sdk/visualtv_plugin.h"
 
 #include <string>
 #include <vector>
 
-namespace lgcast::plugins {
+namespace visualtv::plugins {
 
 struct Param {
     std::string id, label, description, unit;
-    uint32_t kind = LG_PARAM_SLIDER, flags = 0;
+    uint32_t kind = VT_PARAM_SLIDER, flags = 0;
     float min = 0, max = 1, step = 0.1f, def = 0;
     int decimals = 2;
     std::vector<std::string> choices;
@@ -22,7 +22,7 @@ struct Param {
 };
 
 struct Extension {
-    uint32_t type = 0;  // LgExtensionType
+    uint32_t type = 0;  // VtExtensionType
     std::string id, name, description;
     bool default_enabled = true;
     bool enabled = false;      // effective: plugin on and extension on
@@ -71,10 +71,10 @@ std::string expand(const Extension& x, const char* text);
 struct Filters { std::string audio, video; double speed = 1.0; };
 Filters media_filters(bool video, bool live = false);
 
-// The table handed to plugins. lgcast_viz fills in the canvas functions (install_viz_host()).
-LgHost& host_table();
+// The table handed to plugins. visualtv_viz fills in the canvas functions (install_viz_host()).
+VtHost& host_table();
 
 const char* type_name(uint32_t type);  // German, e.g. "Visualisierung"
 std::string plugin_ext();              // ".so" / ".dll"
 
-}  // namespace lgcast::plugins
+}  // namespace visualtv::plugins

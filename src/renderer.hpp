@@ -8,7 +8,7 @@
 #include <utility>
 #include <vector>
 
-namespace lgcast {
+namespace visualtv {
 
 // Thin UPnP/SOAP client for a DLNA MediaRenderer (AVTransport + RenderingControl).
 class Renderer {
@@ -49,4 +49,4 @@ private:
     DeviceInfo dev_;
 };
 
-}  // namespace lgcast
+}  // namespace visualtv

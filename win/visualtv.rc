@@ -1,6 +1,6 @@
 #include <winver.h>
-1 24 "lgcast.manifest"
-IDI_ICON1 ICON "../assets/lgcast.ico"
+1 24 "visualtv.manifest"
+IDI_ICON1 ICON "../assets/visualtv.ico"
 
 VS_VERSION_INFO VERSIONINFO
 FILEVERSION 1,0,0,0
@@ -10,10 +10,10 @@ BEGIN
   BEGIN
     BLOCK "040704b0"
     BEGIN
-      VALUE "CompanyName", "LG Cast"
-      VALUE "FileDescription", "LG Cast – Medien, Bildschirm und Ton auf den Fernseher"
+      VALUE "CompanyName", "VisualTV"
+      VALUE "FileDescription", "VisualTV – Medien, Bildschirm und Ton auf den Fernseher"
       VALUE "FileVersion", "1.0.0"
-      VALUE "ProductName", "LG Cast"
+      VALUE "ProductName", "VisualTV"
       VALUE "ProductVersion", "1.0.0"
     END
   END

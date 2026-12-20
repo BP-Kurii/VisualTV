@@ -11,7 +11,7 @@
 #include <set>
 #include <unistd.h>
 
-namespace lgcast {
+namespace visualtv {
 
 std::optional<DeviceInfo> load_device(const std::string& location, int timeout_ms) {
     auto resp = http_request("GET", location, {}, "", timeout_ms);
@@ -42,7 +42,7 @@ std::optional<DeviceInfo> load_device(const std::string& location, int timeout_m
 namespace {
 std::string msearch(const char* host, const char* st) {
     return std::string("M-SEARCH * HTTP/1.1\r\nHOST: ") + host + "\r\nMAN: \"ssdp:discover\"\r\nMX: 1\r\nST: " + st +
-           "\r\nUSER-AGENT: Linux/1.0 UPnP/1.0 lgcast/1.0\r\n\r\n";
+           "\r\nUSER-AGENT: Linux/1.0 UPnP/1.0 visualtv/1.0\r\n\r\n";
 }
 
 // collect LOCATION headers of SSDP answers on `fd` until the deadline (or `settle_ms` after the first answer)
@@ -182,4 +182,4 @@ ProbeResult probe_device(const std::string& address, int timeout_ms) {
     return r;
 }
 
-}  // namespace lgcast
+}  // namespace visualtv

@@ -11,7 +11,7 @@
 #include <cmath>
 #include <cstring>
 
-namespace lgcast::viz {
+namespace visualtv::viz {
 
 namespace {
 constexpr float kMargin = 1.12f;  // decoded images are 12 % larger than the canvas: room for pan/zoom
@@ -98,8 +98,8 @@ SlideShow::Slide SlideShow::make(int idx, double start) {
         im.px = decode(path, W, H);
         // photo filters from plugins (black & white, sepia, …), once per photo
         if (im.px.size() == size_t(W) * size_t(H))
-            for (const plugins::Extension* x : plugins::active(LG_EXT_PHOTO_FILTER))
-                if (auto* f = static_cast<const LgPhotoFilter*>(x->desc); f->apply) f->apply(im.px.data(), W, H);
+            for (const plugins::Extension* x : plugins::active(VT_EXT_PHOTO_FILTER))
+                if (auto* f = static_cast<const VtPhotoFilter*>(x->desc); f->apply) f->apply(im.px.data(), W, H);
         return im;
     }).share();
     if (captions_) {
@@ -165,12 +165,12 @@ void SlideShow::render(Canvas& c, const Analysis& a, double t, const View& v) {
         if (!trans_ && images_.size() > 1 && b_.ready() && shown >= interval_ && (a.beat || shown >= interval_ + 1.5)) {
             static const Kind kinds[] = {Kind::Fade, Kind::Push, Kind::Zoom, Kind::Circle, Kind::Wipe};
             // built-in transitions plus those from plugins, all equally likely
-            const auto extra = plugins::active(LG_EXT_SLIDE_TRANSITION);
+            const auto extra = plugins::active(VT_EXT_SLIDE_TRANSITION);
             const int n = std::uniform_int_distribution<int>(0, 4 + int(extra.size()))(rng_);
             if (n < 5) {
                 begin_transition(t, kinds[n]);
             } else {
-                plugTrans_ = static_cast<const LgSlideTransition*>(extra[size_t(n - 5)]->desc);
+                plugTrans_ = static_cast<const VtSlideTransition*>(extra[size_t(n - 5)]->desc);
                 begin_transition(t, plugTrans_->mask_row ? Kind::Plugin : Kind::Fade);
             }
         }
@@ -221,7 +221,7 @@ void SlideShow::draw(Canvas& c, const Analysis& a, double t, const View& v) {
     const float cx = w_ * 0.5f, cy = h_ * 0.5f, diag = std::sqrt(cx * cx + cy * cy);
     Pixel* out = c.px.data();
     const int W = w_;
-    const LgSlideTransition* pt = B && kind_ == Kind::Plugin ? plugTrans_ : nullptr;
+    const VtSlideTransition* pt = B && kind_ == Kind::Plugin ? plugTrans_ : nullptr;
     parallel_rows(h_, [&](int y0, int y1) {
         std::vector<float> row(pt ? size_t(W) : 0);
         for (int y = y0; y < y1; ++y) {
@@ -293,4 +293,4 @@ void SlideShow::draw_caption(Canvas& c, const Slide& s, float alpha) const {
     }
 }
 
-}  // namespace lgcast::viz
+}  // namespace visualtv::viz

@@ -9,7 +9,7 @@
 #include <string>
 #include <vector>
 
-namespace lgcast::viz {
+namespace visualtv::viz {
 
 // One eye of a stereoscopic frame (mono rendering: eye = 0, sep = 0).
 struct View {
@@ -44,4 +44,4 @@ const std::vector<EffectInfo>& effects();
 void reload_effects();
 const EffectInfo* find_effect(const std::string& id);
 
-}  // namespace lgcast::viz
+}  // namespace visualtv::viz

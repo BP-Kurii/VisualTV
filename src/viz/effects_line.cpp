@@ -16,7 +16,7 @@
 #include <functional>
 #include <vector>
 
-namespace lgcast::viz::fx {
+namespace visualtv::viz::fx {
 
 namespace {
 
@@ -740,10 +740,10 @@ public:
         for (int i = 0; i < 14; ++i) lights_.push_back({frand(0.03f, 0.97f), frand(0.06f, 0.55f), frand(0, 1), 0.f});
         do fig_ = int(frand(0, float(kFigureCount) - 0.01f));
         while (kFigures[fig_].scene >= 1 && kFigures[fig_].scene <= 3);
-        // calibration aid: LGCAST_ONELINE=<n> starts with figure / scene n (see kFigures: 10 journey, 11 duo,
-        // 12 approach, 13 eyes, 14 dog, 15 notes, 16 speakers, 17 buddy, 18 falcon; LGCAST_ONELINE_BOW=1: the bow in the duo)
-        if (const char* f = std::getenv("LGCAST_ONELINE"); f && *f) fig_ = std::clamp(std::atoi(f), 0, kFigureCount - 1);
-        g_hairBow = std::getenv("LGCAST_ONELINE_BOW") ? 1 : int(frand() < 0.5f);
+        // calibration aid: VISUALTV_ONELINE=<n> starts with figure / scene n (see kFigures: 10 journey, 11 duo,
+        // 12 approach, 13 eyes, 14 dog, 15 notes, 16 speakers, 17 buddy, 18 falcon; VISUALTV_ONELINE_BOW=1: the bow in the duo)
+        if (const char* f = std::getenv("VISUALTV_ONELINE"); f && *f) fig_ = std::clamp(std::atoi(f), 0, kFigureCount - 1);
+        g_hairBow = std::getenv("VISUALTV_ONELINE_BOW") ? 1 : int(frand() < 0.5f);
         prev_ = fig_;
     }
 
@@ -981,4 +981,4 @@ public:
 
 std::unique_ptr<Effect> make_oneline() { return std::make_unique<OneLine>(); }
 
-}  // namespace lgcast::viz::fx
+}  // namespace visualtv::viz::fx

@@ -7,7 +7,7 @@
 #include <string>
 #include <vector>
 
-namespace lgcast::viz {
+namespace visualtv::viz {
 
 using Pixel = uint32_t;
 
@@ -80,4 +80,4 @@ struct Palette {
 // All colour schemes (the engine also accepts "random": a new scheme every 10–30 s).
 const std::vector<std::string>& palette_names();
 
-}  // namespace lgcast::viz
+}  // namespace visualtv::viz

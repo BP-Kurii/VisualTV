@@ -65,13 +65,13 @@ private:
     QByteArray carry_;
     QTimer timer_;
     QElapsedTimer clock_;
-    std::unique_ptr<lgcast::viz::Engine> engine_;
-    lgcast::viz::PcmFeeder feeder_{2.0};  // same 2 s look-ahead as lgcast-viz
-    lgcast::viz::Analysis an_;
+    std::unique_ptr<visualtv::viz::Engine> engine_;
+    visualtv::viz::PcmFeeder feeder_{2.0};  // same 2 s look-ahead as visualtv-viz
+    visualtv::viz::Analysis an_;
     // the songs' structure maps (calm parts, build-ups, drops), computed in the background like on the TV
     struct PendingMap {
         std::atomic<bool> ready{false};
-        std::shared_ptr<const lgcast::viz::SongMap> map;
+        std::shared_ptr<const visualtv::viz::SongMap> map;
         double start = 0, offset = 0;
     };
     std::vector<std::shared_ptr<PendingMap>> pendingMaps_;

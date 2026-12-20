@@ -7,7 +7,7 @@
 #include <memory>
 #include <vector>
 
-namespace lgcast::viz {
+namespace visualtv::viz {
 
 struct Analysis {
     static constexpr int kBands = 64;
@@ -129,4 +129,4 @@ public:
     ~PcmFeeder();
 };
 
-}  // namespace lgcast::viz
+}  // namespace visualtv::viz

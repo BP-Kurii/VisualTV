@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 Patrick Baumgartner
-// lgcast-capture – the PC screen (and optionally its sound) as an MPEG-TS live stream on stdout.
+// visualtv-capture – the PC screen (and optionally its sound) as an MPEG-TS live stream on stdout.
 //
 // Linux: screen via the xdg-desktop-portal ScreenCast API + PipeWire. The permission dialog appears
-// only once; the portal's restore token (persist mode 2) is kept in ~/.config/lgcast/screencast.token.
+// only once; the portal's restore token (persist mode 2) is kept in ~/.config/visualtv/screencast.token.
 // Sound from the PulseAudio/PipeWire monitor of the default output. Encoding with ffmpeg.
 // (Windows, later: ffmpeg's ddagrab + WASAPI loopback can replace this whole helper.)
 //
-//   lgcast-capture --setup                         ask for / renew the permission, then exit (exit code 0 = ok)
-//   lgcast-capture [--width 1920] [--height 1080] [--fps 30] [--audio 1] [--encoder auto|nvenc|cpu]
+//   visualtv-capture --setup                         ask for / renew the permission, then exit (exit code 0 = ok)
+//   visualtv-capture [--width 1920] [--height 1080] [--fps 30] [--audio 1] [--encoder auto|nvenc|cpu]
 #include "media.hpp"
 #include "util.hpp"
 #include "i18n.hpp"
@@ -40,14 +40,14 @@
 #include <unistd.h>
 #include <vector>
 
-#ifdef LGCAST_HAVE_PIPEWIRE
+#ifdef VISUALTV_HAVE_PIPEWIRE
 #include <pipewire/pipewire.h>
 #include <spa/debug/types.h>
 #include <spa/param/video/format-utils.h>
 #include <spa/param/video/type-info.h>
 #endif
 
-using namespace lgcast;
+using namespace visualtv;
 
 namespace {
 std::atomic<bool> g_quit{false};
@@ -63,7 +63,7 @@ public:
     uint response = 2;
 
     bool call(const QString& method, const QList<QVariant>& args) {
-        const QString token = QStringLiteral("lgcast%1").arg(QRandomGenerator::global()->generate());
+        const QString token = QStringLiteral("visualtv%1").arg(QRandomGenerator::global()->generate());
         QString sender = QDBusConnection::sessionBus().baseService().mid(1).replace('.', '_');
         const QString requestPath = QStringLiteral("/org/freedesktop/portal/desktop/request/%1/%2").arg(sender, token);
         QDBusConnection::sessionBus().connect("org.freedesktop.portal.Desktop", requestPath, "org.freedesktop.portal.Request",
@@ -77,7 +77,7 @@ public:
         m.setArguments(a);
         QDBusMessage r = QDBusConnection::sessionBus().call(m);
         if (r.type() == QDBusMessage::ErrorMessage) {
-            std::fprintf(stderr, "lgcast-capture: %s: %s\n", qPrintable(method), qPrintable(r.errorMessage()));
+            std::fprintf(stderr, "visualtv-capture: %s: %s\n", qPrintable(method), qPrintable(r.errorMessage()));
             return false;
         }
         QEventLoop loop;
@@ -105,7 +105,7 @@ struct Screen {
 
 std::optional<Screen> open_screen(Portal& p) {
     Screen s;
-    if (!p.call("CreateSession", {QVariantMap{{"session_handle_token", QStringLiteral("lgcast%1").arg(getpid())}}})) return std::nullopt;
+    if (!p.call("CreateSession", {QVariantMap{{"session_handle_token", QStringLiteral("visualtv%1").arg(getpid())}}})) return std::nullopt;
     s.session = p.results.value("session_handle").toString();
     QVariantMap sel{{"types", 1u /* monitor */}, {"multiple", false}, {"cursor_mode", 2u /* embedded */}, {"persist_mode", 2u}};
     QFile tf(tokenFile());
@@ -151,7 +151,7 @@ struct Latest {
     long frames = 0;
 };
 
-#ifdef LGCAST_HAVE_PIPEWIRE
+#ifdef VISUALTV_HAVE_PIPEWIRE
 struct PwState {
     pw_thread_loop* loop = nullptr;
     pw_stream* stream = nullptr;
@@ -209,7 +209,7 @@ const pw_stream_events kEvents = [] {
 
 bool start_pipewire(PwState& st, int fd, uint32_t node) {
     pw_init(nullptr, nullptr);
-    st.loop = pw_thread_loop_new("lgcast-capture", nullptr);
+    st.loop = pw_thread_loop_new("visualtv-capture", nullptr);
     pw_context* ctx = pw_context_new(pw_thread_loop_get_loop(st.loop), nullptr, 0);
     pw_thread_loop_lock(st.loop);
     pw_thread_loop_start(st.loop);
@@ -218,7 +218,7 @@ bool start_pipewire(PwState& st, int fd, uint32_t node) {
         pw_thread_loop_unlock(st.loop);
         return false;
     }
-    st.stream = pw_stream_new(core, "lgcast-screen",
+    st.stream = pw_stream_new(core, "visualtv-screen",
                               pw_properties_new(PW_KEY_MEDIA_TYPE, "Video", PW_KEY_MEDIA_CATEGORY, "Capture", PW_KEY_MEDIA_ROLE, "Screen", nullptr));
     pw_stream_add_listener(st.stream, &st.listener, &kEvents, &st);
     uint8_t buf[1024];
@@ -260,8 +260,8 @@ std::string default_monitor() {
 }  // namespace
 
 int main(int argc, char** argv) {
-    lgcast::use_tools_dir();  // LG Cast's own ffmpeg (set up from the GUI) comes first
-    lgcast::i18n::init();      // language: configured / system (language/<code>.json)
+    visualtv::use_tools_dir();  // VisualTV's own ffmpeg (set up from the GUI) comes first
+    visualtv::i18n::init();      // language: configured / system (language/<code>.json)
     QCoreApplication app(argc, argv);
     bool setup = false, audio = true;
     int W = 1920, H = 1080, fps = 30;
@@ -287,7 +287,7 @@ int main(int argc, char** argv) {
     Portal portal;
     auto screen = open_screen(portal);
     if (!screen) {
-        std::fprintf(stderr, "lgcast-capture: no screen share (refused or portal missing)\n");
+        std::fprintf(stderr, "visualtv-capture: no screen share (refused or portal missing)\n");
         return 2;
     }
     if (setup) {
@@ -295,8 +295,8 @@ int main(int argc, char** argv) {
         std::puts("ok");
         return 0;
     }
-#ifndef LGCAST_HAVE_PIPEWIRE
-    std::fprintf(stderr, "lgcast-capture: built without PipeWire support (libpipewire-0.3-dev was missing)\n");
+#ifndef VISUALTV_HAVE_PIPEWIRE
+    std::fprintf(stderr, "visualtv-capture: built without PipeWire support (libpipewire-0.3-dev was missing)\n");
     close_session(*screen);
     return 3;
 #else
@@ -304,7 +304,7 @@ int main(int argc, char** argv) {
     PwState pw;
     pw.latest = &latest;
     if (!start_pipewire(pw, screen->fd, screen->node)) {
-        std::fprintf(stderr, "lgcast-capture: could not open the PipeWire stream\n");
+        std::fprintf(stderr, "visualtv-capture: could not open the PipeWire stream\n");
         close_session(*screen);
         return 4;
     }
@@ -325,7 +325,7 @@ int main(int argc, char** argv) {
         rgb = latest.rgb_order;
     }
     if (sw <= 0) {
-        std::fprintf(stderr, "lgcast-capture: no picture from the screen\n");
+        std::fprintf(stderr, "visualtv-capture: no picture from the screen\n");
         close_session(*screen);
         return 5;
     }
@@ -358,8 +358,8 @@ int main(int argc, char** argv) {
                                         ":force_original_aspect_ratio=decrease,pad=" + std::to_string(W) + ":" + std::to_string(H) +
                                         ":(ow-iw)/2:(oh-ih)/2" +
                                         // test aid: the wall clock burned in (measures the delay to the TV picture)
-                                        (std::getenv("LGCAST_CAPTURE_CLOCK") ? std::string(",drawtext=font=Sans:fontsize=h/9:fontcolor=yellow:box=1:boxcolor=black:x=40:y=40:text='%{localtime\\:%T}'") : std::string()) +
-                                        (std::getenv("LGCAST_CAPTURE_LABEL") ? std::string(",drawtext=font=Sans:fontsize=h/7:fontcolor=white:box=1:boxcolor=red:x=(w-tw)/2:y=h-th-60:text='") + std::getenv("LGCAST_CAPTURE_LABEL") + "'" : std::string()) +
+                                        (std::getenv("VISUALTV_CAPTURE_CLOCK") ? std::string(",drawtext=font=Sans:fontsize=h/9:fontcolor=yellow:box=1:boxcolor=black:x=40:y=40:text='%{localtime\\:%T}'") : std::string()) +
+                                        (std::getenv("VISUALTV_CAPTURE_LABEL") ? std::string(",drawtext=font=Sans:fontsize=h/7:fontcolor=white:box=1:boxcolor=red:x=(w-tw)/2:y=h-th-60:text='") + std::getenv("VISUALTV_CAPTURE_LABEL") + "'" : std::string()) +
                                         ",format=yuv420p"});
     auto va = h264_args(encoder, hp);
     args.insert(args.end(), va.begin(), va.end());
@@ -369,7 +369,7 @@ int main(int argc, char** argv) {
         args.insert(args.end(), {"-bsf:v", "dump_extra=freq=keyframe", "-muxdelay", "0.1", "-f", "rtp_mpegts", rtp + (rtp.find('?') == std::string::npos ? "?" : "&") + "pkt_size=1328"});
     else
         args.insert(args.end(), {"-f", "mpegts", "pipe:1"});
-    std::fprintf(stderr, "lgcast-capture: %dx%d → %dx%d @%d fps, H.264 %s, sound %s\n", sw, sh, W, H, fps, encoder.c_str(), audio ? "on" : "off");
+    std::fprintf(stderr, "visualtv-capture: %dx%d → %dx%d @%d fps, H.264 %s, sound %s\n", sw, sh, W, H, fps, encoder.c_str(), audio ? "on" : "off");
     int in_fd = -1;
     pid_t ff = spawn_writer(args, in_fd, cache_dir() + "/ffmpeg.log");
     if (ff <= 0) return 6;

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 Patrick Baumgartner
 // Diashow – shipped plugin: more slideshow transitions and photo filters.
-#include "lgcast_sdk.hpp"
+#include "visualtv_sdk.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -56,10 +56,10 @@ void clockwipe(int y, int w, int h, float p, float* out) {
     }
 }
 
-const LgSlideTransition kHeart = {header(sizeof(LgSlideTransition), "heart", "Herz", "Das neue Foto wächst als Herz aus der Mitte"), 1.3f, &heart};
-const LgSlideTransition kBlinds = {header(sizeof(LgSlideTransition), "blinds", "Jalousie", "Streifen öffnen sich wie eine Jalousie"), 1.1f, &blinds};
-const LgSlideTransition kChecker = {header(sizeof(LgSlideTransition), "checker", "Kacheln", "Das neue Foto erscheint Kachel für Kachel"), 1.2f, &checker};
-const LgSlideTransition kClock = {header(sizeof(LgSlideTransition), "clock", "Uhr", "Ein Zeiger dreht sich einmal herum"), 1.2f, &clockwipe};
+const VtSlideTransition kHeart = {header(sizeof(VtSlideTransition), "heart", "Herz", "Das neue Foto wächst als Herz aus der Mitte"), 1.3f, &heart};
+const VtSlideTransition kBlinds = {header(sizeof(VtSlideTransition), "blinds", "Jalousie", "Streifen öffnen sich wie eine Jalousie"), 1.1f, &blinds};
+const VtSlideTransition kChecker = {header(sizeof(VtSlideTransition), "checker", "Kacheln", "Das neue Foto erscheint Kachel für Kachel"), 1.2f, &checker};
+const VtSlideTransition kClock = {header(sizeof(VtSlideTransition), "clock", "Uhr", "Ein Zeiger dreht sich einmal herum"), 1.2f, &clockwipe};
 
 // --- photo filters --------------------------------------------------------------------------------
 template <class F> void each(uint32_t* px, int w, int h, F f) {
@@ -97,21 +97,21 @@ void warm(uint32_t* px, int w, int h) {
     each(px, w, h, [](int, int, float& r, float& g, float& b) { r = r * 1.08f + 6; g = g * 1.02f + 2; b = b * 0.9f; });
 }
 
-const LgPhotoFilter kBw = {header(sizeof(LgPhotoFilter), "bw", "Schwarzweiß", "Alle Fotos schwarzweiß"), &bw};
-const LgPhotoFilter kSepia = {header(sizeof(LgPhotoFilter), "sepia", "Sepia", "Alle Fotos in alten Brauntönen"), &sepia};
-const LgPhotoFilter kVignette = {header(sizeof(LgPhotoFilter), "vignette", "Vignette", "Dunklere Ränder lenken den Blick in die Mitte"), &vignette};
-const LgPhotoFilter kWarm = {header(sizeof(LgPhotoFilter), "warm", "Warme Farben", "Wärmeres, sonnigeres Licht"), &warm};
+const VtPhotoFilter kBw = {header(sizeof(VtPhotoFilter), "bw", "Schwarzweiß", "Alle Fotos schwarzweiß"), &bw};
+const VtPhotoFilter kSepia = {header(sizeof(VtPhotoFilter), "sepia", "Sepia", "Alle Fotos in alten Brauntönen"), &sepia};
+const VtPhotoFilter kVignette = {header(sizeof(VtPhotoFilter), "vignette", "Vignette", "Dunklere Ränder lenken den Blick in die Mitte"), &vignette};
+const VtPhotoFilter kWarm = {header(sizeof(VtPhotoFilter), "warm", "Warme Farben", "Wärmeres, sonnigeres Licht"), &warm};
 
-const LgExtension kExt[] = {
-    extension(LG_EXT_SLIDE_TRANSITION, &kHeart), extension(LG_EXT_SLIDE_TRANSITION, &kBlinds),
-    extension(LG_EXT_SLIDE_TRANSITION, &kChecker), extension(LG_EXT_SLIDE_TRANSITION, &kClock),
-    extension(LG_EXT_PHOTO_FILTER, &kBw, false), extension(LG_EXT_PHOTO_FILTER, &kSepia, false),
-    extension(LG_EXT_PHOTO_FILTER, &kVignette, false), extension(LG_EXT_PHOTO_FILTER, &kWarm, false),
+const VtExtension kExt[] = {
+    extension(VT_EXT_SLIDE_TRANSITION, &kHeart), extension(VT_EXT_SLIDE_TRANSITION, &kBlinds),
+    extension(VT_EXT_SLIDE_TRANSITION, &kChecker), extension(VT_EXT_SLIDE_TRANSITION, &kClock),
+    extension(VT_EXT_PHOTO_FILTER, &kBw, false), extension(VT_EXT_PHOTO_FILTER, &kSepia, false),
+    extension(VT_EXT_PHOTO_FILTER, &kVignette, false), extension(VT_EXT_PHOTO_FILTER, &kWarm, false),
 };
 
 }  // namespace
 
-LGSDK_PLUGIN(plugin_info("de.lgcast.diashow", "Diashow-Extras", kExt)
+VTSDK_PLUGIN(plugin_info("de.visualtv.diashow", "Diashow-Extras", kExt)
                  .version("1.0")
                  .author("Patrick Baumgartner")
                  .released("2026-11-07")

@@ -18,7 +18,7 @@
 #include <sys/prctl.h>
 #endif
 
-namespace lgcast {
+namespace visualtv {
 
 static std::vector<char*> to_argv(const std::vector<std::string>& args) {
     std::vector<char*> v;
@@ -211,4 +211,4 @@ int wait_process(pid_t pid) {
     return WIFEXITED(status) ? WEXITSTATUS(status) : -1;
 }
 
-}  // namespace lgcast
+}  // namespace visualtv

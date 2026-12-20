@@ -1,11 +1,11 @@
 [Unit]
-Description=Wi-Fi Direct device name for Miracast (LG Cast)
+Description=Wi-Fi Direct device name for Miracast (VisualTV)
 After=wpa_supplicant.service NetworkManager.service
 PartOf=wpa_supplicant.service
 
 [Service]
 Type=oneshot
-ExecStart=/usr/local/sbin/lgcast-p2p-name "PC (LG Cast)"
+ExecStart=/usr/local/sbin/visualtv-p2p-name "PC (VisualTV)"
 
 [Install]
 WantedBy=wpa_supplicant.service

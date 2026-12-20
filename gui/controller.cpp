@@ -21,7 +21,7 @@
 #include <chrono>
 #include <future>
 
-using namespace lgcast;
+using namespace visualtv;
 
 static QString qs(const std::string& s) { return QString::fromStdString(s); }
 
@@ -260,7 +260,7 @@ void Controller::setDevice(const DeviceInfo& d) {
     }
     if (groupNames_.isEmpty()) groupNames_ = QSettings().value(QStringLiteral("device/group")).toStringList();
     groupNames_.removeAll(savedName_);
-    if (!groupNames_.isEmpty() && found_.empty()) found_ = lgcast::discover(2500);  // find the TVs playing along
+    if (!groupNames_.isEmpty() && found_.empty()) found_ = visualtv::discover(2500);  // find the TVs playing along
     refreshGroup();
     emit deviceChanged(qs(d.friendly_name), qs(d.location));
     emit message(T("controller.msg.connected").arg(qs(d.friendly_name), qs(d.ip)), false);
@@ -287,8 +287,8 @@ void Controller::updateRemote(bool online) {
         s.setValue(devKey(savedName_, "kind"), kind);
     }
     const RemoteKind k = remote_kind_from_name(kind.toStdString());
-    const bool implemented = k == RemoteKind::LgNetcast || k == RemoteKind::Panasonic;
-    const bool paired = k != RemoteKind::LgNetcast || !s.value(devKey(savedName_, "code")).toString().isEmpty();
+    const bool implemented = k == RemoteKind::VtNetcast || k == RemoteKind::Panasonic;
+    const bool paired = k != RemoteKind::VtNetcast || !s.value(devKey(savedName_, "code")).toString().isEmpty();
     emit remoteStatus(savedName_, kind, paired, implemented, !s.value(devKey(savedName_, "mac")).toString().isEmpty(), online);
 }
 
@@ -327,10 +327,10 @@ void Controller::powerToggle() {
     // a TV control from a plugin (HDMI-CEC, vendor interface, …) that knows this TV goes first
     const std::string sIp = ip.toStdString(), sName = savedName_.toStdString(), sModel = tv_ ? tv_->device().model : "",
                       sMac = s.value(devKey(savedName_, "mac")).toString().toStdString();
-    const LgDeviceInfo dev{sizeof(LgDeviceInfo), sIp.c_str(), sName.c_str(), "", sModel.c_str(), sMac.c_str()};
-    const LgTvControl* ctl = nullptr;
-    for (const lgcast::plugins::Extension* x : lgcast::plugins::active(LG_EXT_TV_CONTROL)) {
-        const auto* d = static_cast<const LgTvControl*>(x->desc);
+    const VtDeviceInfo dev{sizeof(VtDeviceInfo), sIp.c_str(), sName.c_str(), "", sModel.c_str(), sMac.c_str()};
+    const VtTvControl* ctl = nullptr;
+    for (const visualtv::plugins::Extension* x : visualtv::plugins::active(VT_EXT_TV_CONTROL)) {
+        const auto* d = static_cast<const VtTvControl*>(x->desc);
         if (d->matches && d->matches(&dev)) { ctl = d; break; }
     }
     if (ctl && online_ && ctl->power_off) {
@@ -352,7 +352,7 @@ void Controller::powerToggle() {
         return;
     }
     if (online_) {
-        if (kind == RemoteKind::LgNetcast && code.isEmpty()) {  // first time: pair, then switch off
+        if (kind == RemoteKind::VtNetcast && code.isEmpty()) {  // first time: pair, then switch off
             emit message(T("controller.msg.pair_to_power_off"), false);
             pairStart(savedName_, ip);
             return;
@@ -405,7 +405,7 @@ void Controller::discover(bool quiet) {
     }
     std::vector<std::future<ProbeResult>> probes;
     for (const auto& a : manual) probes.push_back(std::async(std::launch::async, [a] { return probe_device(a.toStdString()); }));
-    auto devs = lgcast::discover(2500);
+    auto devs = visualtv::discover(2500);
     for (auto& f : probes)
         if (auto pr = f.get(); pr.device &&
             std::none_of(devs.begin(), devs.end(), [&](const DeviceInfo& d) { return d.ip == pr.device->ip && d.friendly_name == pr.device->friendly_name; }))

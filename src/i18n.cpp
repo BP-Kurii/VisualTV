@@ -21,7 +21,7 @@
 
 namespace fs = std::filesystem;
 
-namespace lgcast::i18n {
+namespace visualtv::i18n {
 
 namespace {
 
@@ -146,12 +146,13 @@ std::string exe_dir() {
 }
 
 std::string user_lang_dir() {
+    migrate_old_name();
 #ifdef _WIN32
     return config_dir() + "/language";
 #else
     const char* x = std::getenv("XDG_DATA_HOME");
     const std::string base = x && *x ? std::string(x) : std::string(std::getenv("HOME") ? std::getenv("HOME") : "/tmp") + "/.local/share";
-    return base + "/lgcast/language";
+    return base + "/visualtv/language";
 #endif
 }
 
@@ -159,7 +160,7 @@ std::vector<std::string> all_dirs() {
     const fs::path exe = fs::u8path(exe_dir());
     std::vector<std::string> out;
     std::error_code ec;
-    for (const fs::path& d : {exe / "language", exe.parent_path() / "share" / "lgcast" / "language", fs::u8path(user_lang_dir())})
+    for (const fs::path& d : {exe / "language", exe.parent_path() / "share" / "visualtv" / "language", fs::u8path(user_lang_dir())})
         if (fs::is_directory(d, ec)) out.push_back(d.lexically_normal().u8string());
     return out;
 }
@@ -299,4 +300,4 @@ void add_plugin_files(const std::string& base) {
     if (cur != "en") read_file(base + "." + cur + ".json", chosen);
 }
 
-}  // namespace lgcast::i18n
+}  // namespace visualtv::i18n

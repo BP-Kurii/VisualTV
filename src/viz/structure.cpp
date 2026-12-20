@@ -10,7 +10,7 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
-namespace lgcast::viz {
+namespace visualtv::viz {
 
 namespace {
 
@@ -341,4 +341,4 @@ void LiveStructure::fill(double t, double dt, Analysis& a) {
     if (last_t_ - t0_ < 20) { a.energy = std::max(a.energy, 0.8f); a.section = 0; }
 }
 
-}  // namespace lgcast::viz
+}  // namespace visualtv::viz

@@ -14,7 +14,7 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
-namespace lgcast {
+namespace visualtv {
 
 // SetAVTransportURI (some renderers refuse a new URI while busy: stop and try again)
 static Renderer::Result load_uri(Renderer& tv, const std::string& url, const std::string& didl) {
@@ -136,4 +136,4 @@ std::string fetch_problem_hint(const std::string& tv_name, const std::string& pc
     return i18n::fmt("core.cast.fetch_problem", {tv_name, pc_ip, std::to_string(port)});
 }
 
-}  // namespace lgcast
+}  // namespace visualtv

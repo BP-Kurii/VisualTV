@@ -66,7 +66,7 @@ public:
     void setNormalize(bool on);  // loudness normalisation for music
     void setSeriesMode(bool on) { seriesMode_ = on; }
     void setNightMode(bool on);
-    void setAppHandler(lgcast::AppHandler h) { server_.set_app_handler(std::move(h)); }  // phone remote
+    void setAppHandler(visualtv::AppHandler h) { server_.set_app_handler(std::move(h)); }  // phone remote
     int serverPort() const { return server_.port(); }
     void restartVisualization();  // new effect/settings: continue the running visualization in place
     void setResumeEnabled(bool on) { resumeOn_ = on; }
@@ -97,14 +97,14 @@ signals:
     void groupChanged(const QStringList& active, const QStringList& missing);
     void pcRendererFailed();  // this PC's renderer did not come up
     void playlistChanged(const QStringList& files, int current);
-    // kind: 0 image, 1 video, 2 audio · mode: lgcast::Mode (0 direct … 4 visualize)
+    // kind: 0 image, 1 video, 2 audio · mode: visualtv::Mode (0 direct … 4 visualize)
     void nowPlaying(const QString& path, const QString& info, int kind, int mode, double duration);
     void status(const QString& state, double pos, double dur, int volume, bool muted);
     // track lists of the current video (empty for pictures/music)
     void tracksChanged(const QStringList& audio, int audioSel, const QStringList& subtitles, int subtitleSel);
     // a visualization stream started: files (several = crossfade session), their durations, overlap, start offset
     void vizSession(const QStringList& files, const QList<double>& durations, double crossfade, double ss);
-    // time base of the running visualization (same "t" lgcast-viz renders with), for the GUI mirror
+    // time base of the running visualization (same "t" visualtv-viz renders with), for the GUI mirror
     void vizClock(double t);
     // photos of a slideshow music video (empty = a normal visualization) – sent before vizSession
     void slidesChanged(const QStringList& images, double interval, bool captions, bool placesOnline);
@@ -125,7 +125,7 @@ private:
     bool inSession() const { return sessFiles_.size() > 1; }
     void clearSession();
     bool isCurrentUri(const std::string& uri) const;
-    void setDevice(const lgcast::DeviceInfo& d);
+    void setDevice(const visualtv::DeviceInfo& d);
     void updateRemote(bool online);  // detect/remember the remote kind + MAC, emit remoteStatus
     void waitForWake(int attemptsLeft);
     QElapsedTimer offlineSearch_;
@@ -144,12 +144,12 @@ private:
     void advance();
     void emitPlaylist();
 
-    std::unique_ptr<lgcast::Renderer> tv_;
+    std::unique_ptr<visualtv::Renderer> tv_;
     // --- several TVs ---
-    std::vector<lgcast::DeviceInfo> found_;              // last discovery
+    std::vector<visualtv::DeviceInfo> found_;              // last discovery
     QStringList groupNames_;                             // chosen extra TVs (names survive port changes)
-    std::vector<std::unique_ptr<lgcast::Renderer>> extra_;  // the reachable ones among them
-    lgcast::DeviceCaps mainCaps_;                        // formats of the main TV (opts_.caps = common subset)
+    std::vector<std::unique_ptr<visualtv::Renderer>> extra_;  // the reachable ones among them
+    visualtv::DeviceCaps mainCaps_;                        // formats of the main TV (opts_.caps = common subset)
     void refreshGroup();                                 // resolve groupNames_ → extra_, recompute opts_.caps
     template <class Fn> void forExtras(Fn fn);           // the same command on every extra TV playing along, in parallel
     std::set<std::string> joined_;                       // locations of the extra TVs that play the current item
@@ -159,14 +159,14 @@ private:
     int playingTicks_ = 0;
     void startSync();
     void stopSync();
-    lgcast::HttpServer server_;
+    visualtv::HttpServer server_;
     std::string host_;
     QString savedName_;
     QTimer* timer_ = nullptr;
 
     QStringList files_;
     int cur_ = -1;
-    lgcast::Plan plan_;
+    visualtv::Plan plan_;
     bool active_ = false, started_ = false, slidePaused_ = false;
     double offset_ = 0, lastPos_ = -1;
     QElapsedTimer since_, slide_;
@@ -176,7 +176,7 @@ private:
     int interval_ = 8;
     bool repeat_ = false;
     int failStreak_ = 0;
-    lgcast::PlanOptions opts_;
+    visualtv::PlanOptions opts_;
     QString lastState_;
     QHash<QString, QPair<int, int>> trackChoice_;  // per file: audio, subtitle
     double resumeSaved_ = -1;                       // last stored position of the current video

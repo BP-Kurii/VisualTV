@@ -1,8 +1,8 @@
 #!/bin/sh
 # Gives this PC a Wi-Fi Direct device name (shown by Miracast TVs instead of "[No Name]").
 # NetworkManager doesn't set one; wpa_supplicant only accepts it from root over D-Bus.
-# Usage: lgcast-p2p-name ["Name"]   – run by lgcast-p2p-name.service whenever wpa_supplicant starts
-NAME="${1:-PC (LG Cast)}"
+# Usage: visualtv-p2p-name ["Name"]   – run by visualtv-p2p-name.service whenever wpa_supplicant starts
+NAME="${1:-PC (VisualTV)}"
 i=0
 while [ $i -lt 40 ]; do
     for dev in /sys/class/net/*; do

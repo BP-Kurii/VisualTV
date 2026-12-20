@@ -20,10 +20,10 @@ Demo-Video aller Visualisierungen erstellen
   -r, --resolution H    Bildhöhe: 720, 1080 (Standard), 1440 oder 2160
       --fps N           Bilder pro Sekunde (Standard: $FPS)
       --3d              3D (Oben/Unten), für 3D-Fernseher
-  -e, --effects LISTE   nur diese Effekte, z. B. disco,orbs,ocean (Liste: lgcast-viz --list)
+  -e, --effects LISTE   nur diese Effekte, z. B. disco,orbs,ocean (Liste: visualtv-viz --list)
   -a, --audio ORDNER    Musikordner (Standard: ./assets-test mit Unterordnern)
       --seed N          gleiche Zahl = gleiche Liedauswahl
-  -o, --output DATEI    Zieldatei (Standard: dist/LG-Cast-Demo-<auflösung>.<format>)
+  -o, --output DATEI    Zieldatei (Standard: dist/VisualTV-Demo-<auflösung>.<format>)
 EOF
 }
 
@@ -52,13 +52,13 @@ H=$RES
 [[ "$FORMAT" == mpeg && "$FPS" != 25 && "$FPS" != 30 && "$FPS" != 50 && "$FPS" != 60 ]] && { echo "MPEG-2 kann nur 25, 30, 50 oder 60 fps." >&2; exit 2; }
 
 for c in ffmpeg ffprobe fc-match; do command -v "$c" >/dev/null || { echo "Fehlt: $c" >&2; exit 1; }; done
-VIZ="$HERE/build/lgcast-viz"
-[[ -x "$VIZ" ]] || VIZ="$(command -v lgcast-viz || true)"
-[[ -x "$VIZ" ]] || { echo "lgcast-viz nicht gefunden – erst bauen: cmake -S . -B build && cmake --build build -j" >&2; exit 1; }
+VIZ="$HERE/build/visualtv-viz"
+[[ -x "$VIZ" ]] || VIZ="$(command -v visualtv-viz || true)"
+[[ -x "$VIZ" ]] || { echo "visualtv-viz nicht gefunden – erst bauen: cmake -S . -B build && cmake --build build -j" >&2; exit 1; }
 FONT="$(fc-match -f '%{file}' 'DejaVu Sans:bold')"
 EXT=$FORMAT; [[ "$FORMAT" == mpeg ]] && EXT=mpg
 TAG=$([[ $STEREO == 1 ]] && echo "${RES}p-3D" || echo "${RES}p")
-[[ -n "$OUT" ]] || { mkdir -p "$HERE/dist"; OUT="$HERE/dist/LG-Cast-Demo-$TAG.$EXT"; }
+[[ -n "$OUT" ]] || { mkdir -p "$HERE/dist"; OUT="$HERE/dist/VisualTV-Demo-$TAG.$EXT"; }
 
 # --- effects ------------------------------------------------------------------
 declare -a IDS NAMES DESCS
@@ -66,7 +66,7 @@ while IFS=$'\t' read -r id name desc; do
     [[ -z "$EFFECTS" || ",$EFFECTS," == *",$id,"* ]] || continue
     IDS+=("$id"); NAMES+=("$name"); DESCS+=("$desc")
 done < <("$VIZ" --list)
-((${#IDS[@]})) || { echo "Keine passenden Effekte (siehe lgcast-viz --list)." >&2; exit 1; }
+((${#IDS[@]})) || { echo "Keine passenden Effekte (siehe visualtv-viz --list)." >&2; exit 1; }
 
 # --- music: shuffled (reproducible with --seed), one song per effect ------------
 declare -a SONGS
@@ -88,7 +88,7 @@ case "$FORMAT" in
              AC=(-c:a mp2 -b:a 256k) ;;
 esac
 
-TMP="$(mktemp -d "${TMPDIR:-/tmp}/lgcast-demo.XXXXXX")"
+TMP="$(mktemp -d "${TMPDIR:-/tmp}/visualtv-demo.XXXXXX")"
 trap 'rm -rf "$TMP"' EXIT
 fsz() { awk -v h="$1" -v k="$2" 'BEGIN{printf "%d", h*k}'; }
 

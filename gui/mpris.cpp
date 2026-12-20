@@ -15,7 +15,7 @@ Mpris::Mpris(QObject* parent) : QObject(parent) {
     new MprisPlayerAdaptor(this);
     auto bus = QDBusConnection::sessionBus();
     registered_ = bus.registerObject(kPath, this) &&
-                  bus.registerService(QStringLiteral("org.mpris.MediaPlayer2.lgcast"));
+                  bus.registerService(QStringLiteral("org.mpris.MediaPlayer2.visualtv"));
 }
 
 void Mpris::changed(const QVariantMap& props) {
@@ -34,7 +34,7 @@ void Mpris::setStatus(const QString& s) {
 
 void Mpris::setTrack(const QString& title, const QString& path, double durationSec, const QString& artPath) {
     QVariantMap m;
-    m[QStringLiteral("mpris:trackid")] = QVariant::fromValue(QDBusObjectPath(QStringLiteral("/org/lgcast/track/%1").arg(++trackNo_)));
+    m[QStringLiteral("mpris:trackid")] = QVariant::fromValue(QDBusObjectPath(QStringLiteral("/org/visualtv/track/%1").arg(++trackNo_)));
     m[QStringLiteral("xesam:title")] = title;
     m[QStringLiteral("xesam:url")] = QUrl::fromLocalFile(path).toString();
     if (durationSec > 0) m[QStringLiteral("mpris:length")] = qlonglong(durationSec * 1e6);

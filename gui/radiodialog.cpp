@@ -141,7 +141,7 @@ QString RadioDialog::currentEntry() const {
     auto* it = t->currentItem();
     if (!it) return {};
     return QString::fromStdString(
-        lgcast::make_live_entry(it->data(0, kUrlRole).toString().toStdString(), it->text(0).toStdString()));
+        visualtv::make_live_entry(it->data(0, kUrlRole).toString().toStdString(), it->text(0).toStdString()));
 }
 
 void RadioDialog::search(const QString& q) {
@@ -159,7 +159,7 @@ void RadioDialog::search(const QString& q) {
 
 void RadioDialog::request(const QString& pathAndQuery, int server) {
     QNetworkRequest req(QUrl(QString::fromLatin1(kServers[server]) + pathAndQuery));
-    req.setHeader(QNetworkRequest::UserAgentHeader, QStringLiteral("LGCast/1.0"));
+    req.setHeader(QNetworkRequest::UserAgentHeader, QStringLiteral("VisualTV/1.0"));
     req.setTransferTimeout(8000);
     auto* reply = net_->get(req);
     const int gen = gen_;
@@ -195,8 +195,8 @@ void RadioDialog::loadFavourites() {
     favs_->clear();
     for (const QString& e : QSettings().value("radio/favorites").toStringList()) {
         const std::string s = e.toStdString();
-        favs_->addTopLevelItem(stationItem(QString::fromStdString(lgcast::display_name(s)),
-                                           QString::fromStdString(lgcast::live_url(s)), {}, {}, {}));
+        favs_->addTopLevelItem(stationItem(QString::fromStdString(visualtv::display_name(s)),
+                                           QString::fromStdString(visualtv::live_url(s)), {}, {}, {}));
     }
 }
 
@@ -205,7 +205,7 @@ void RadioDialog::saveFavourites() {
     for (int i = 0; i < favs_->topLevelItemCount(); ++i) {
         auto* it = favs_->topLevelItem(i);
         list << QString::fromStdString(
-            lgcast::make_live_entry(it->data(0, kUrlRole).toString().toStdString(), it->text(0).toStdString()));
+            visualtv::make_live_entry(it->data(0, kUrlRole).toString().toStdString(), it->text(0).toStdString()));
     }
     QSettings().setValue("radio/favorites", list);
 }
@@ -239,7 +239,7 @@ void RadioDialog::addOwnUrl() {
                                         T("radio.own.address"), QLineEdit::Normal, {}, &ok)
                       .trimmed();
     if (!ok || url.isEmpty()) return;
-    if (!lgcast::is_live_source(url.toStdString())) {
+    if (!visualtv::is_live_source(url.toStdString())) {
         status_->setText(T("radio.own.not_http"));
         return;
     }

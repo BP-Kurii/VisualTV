@@ -9,7 +9,7 @@
 
 QList<VizEffectEntry> vizEffects() {
     QList<VizEffectEntry> out;
-    for (const auto& e : lgcast::viz::effects())
+    for (const auto& e : visualtv::viz::effects())
         out.append({QString::fromStdString(e.id), QString::fromStdString(e.name), QString::fromStdString(e.description)});
     return out;
 }
@@ -52,7 +52,7 @@ QList<QPair<QString, QString>> vizPalettes() {
 
 QList<DropStyleEntry> vizDropStyles() {
     QList<DropStyleEntry> out;
-    for (const auto& d : lgcast::viz::drop_styles())
+    for (const auto& d : visualtv::viz::drop_styles())
         out.append({QString::fromStdString(d.id), QString::fromStdString(d.name), QString::fromStdString(d.description), d.default_on});
     return out;
 }
@@ -153,7 +153,7 @@ QStringList VizConfig::toArgs(const QColor& a1, const QColor& a2) const {
     a << "--ramp" << QString::number(rampSeconds);
     if (stereo) a << "--stereo" << stereoFormat << "--depth" << QString::number(depth, 'f', 2);
     if (drops && !dropStyles.isEmpty()) a << "--drops" << dropStyles.join(',');
-    // (lgcast-viz uses at least 0.6 s – without any look-ahead nothing could land on the beat)
+    // (visualtv-viz uses at least 0.6 s – without any look-ahead nothing could land on the beat)
     a << "--lookahead-radio" << QString::number(lookRadio) << "--lookahead-pc" << QString::number(lookPc)
       << "--lookahead-phone" << QString::number(lookPhone);
     return a;

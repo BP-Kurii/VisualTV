@@ -13,7 +13,7 @@
 #include <random>
 #include <thread>
 
-namespace lgcast::viz {
+namespace visualtv::viz {
 
 uint32_t stable_hash(const std::string& s) {
     uint32_t h = 2166136261u;
@@ -181,8 +181,8 @@ const Canvas& Engine::render(const Analysis& raw, double t, double dt) {
             else if (!liveTrack) { a.dance_style = -1; a.song_bpm = 0; }
         }
     }
-    // calibration aid (demo videos, tuning the dance floor): LGCAST_DANCE_STYLE=<number> forces a dance style
-    static const int forcedStyle = [] { const char* e = std::getenv("LGCAST_DANCE_STYLE"); return e && *e ? std::atoi(e) : -1; }();
+    // calibration aid (demo videos, tuning the dance floor): VISUALTV_DANCE_STYLE=<number> forces a dance style
+    static const int forcedStyle = [] { const char* e = std::getenv("VISUALTV_DANCE_STYLE"); return e && *e ? std::atoi(e) : -1; }();
     if (forcedStyle >= 0 && forcedStyle < kDanceStyles) a.dance_style = forcedStyle;
     if (started_ < 0) {
         started_ = t;
@@ -686,4 +686,4 @@ void Engine::draw_lyrics(Canvas& c, const Analysis& a, double t, const View& v) 
     }
 }
 
-}  // namespace lgcast::viz
+}  // namespace visualtv::viz

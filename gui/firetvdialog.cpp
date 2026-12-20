@@ -28,7 +28,7 @@ QPushButton* btn(const QString& text, QWidget* parent, int w = 64) {
 }  // namespace
 
 FireTvDialog::FireTvDialog(FireTvClient* client, QWidget* parent) : QDialog(parent), ftv_(client) {
-    setWindowTitle(QStringLiteral("Fire TV – LG Cast"));
+    setWindowTitle(QStringLiteral("Fire TV – VisualTV"));
     resize(1040, 600);
     auto* outer = new QVBoxLayout(this);
     outer->setContentsMargins(0, 0, 0, 0);

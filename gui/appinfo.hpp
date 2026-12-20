@@ -2,20 +2,20 @@
 // Copyright 2026 Patrick Baumgartner
 #pragma once
 // Name, version, author and web address of the application in one place (About tab, window titles …).
-// The project is going to be renamed before it goes public – change it here (and in CMakeLists.txt / win/lgcast.rc).
+// Change the name here (and in CMakeLists.txt / win/visualtv.rc).
 #include <QString>
 
-#ifndef LGCAST_VERSION
-#define LGCAST_VERSION "1.0.0"
+#ifndef VISUALTV_VERSION
+#define VISUALTV_VERSION "1.0.0"
 #endif
-#ifndef LGCAST_WEBSITE
-#define LGCAST_WEBSITE ""
+#ifndef VISUALTV_WEBSITE
+#define VISUALTV_WEBSITE ""
 #endif
 
 namespace appinfo {
-inline QString name() { return QStringLiteral("LG Cast"); }
-inline QString version() { return QStringLiteral(LGCAST_VERSION); }
+inline QString name() { return QStringLiteral("VisualTV"); }
+inline QString version() { return QStringLiteral(VISUALTV_VERSION); }
 inline QString author() { return QStringLiteral("Patrick Baumgartner"); }
-inline QString website() { return QStringLiteral(LGCAST_WEBSITE); }  // empty until the repository is public
+inline QString website() { return QStringLiteral(VISUALTV_WEBSITE); }  // empty until the repository is public
 inline QString license() { return QStringLiteral("Apache 2.0"); }
 }  // namespace appinfo

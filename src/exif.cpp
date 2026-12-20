@@ -14,7 +14,7 @@
 #include <thread>
 #include <vector>
 
-namespace lgcast {
+namespace visualtv {
 
 namespace {
 struct Tiff {
@@ -170,7 +170,7 @@ std::string place_name(double lat, double lon, bool online) {
     std::snprintf(url, sizeof url,
                   "https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=10&accept-language=de&lat=%.5f&lon=%.5f", lat, lon);
     std::string out;
-    if (run_capture({"curl", "-s", "-f", "-m", "8", "-A", "LGCast/1.0 (DLNA media streamer; photo captions)", url}, out) != 0)
+    if (run_capture({"curl", "-s", "-f", "-m", "8", "-A", "VisualTV/1.0 (DLNA media streamer; photo captions)", url}, out) != 0)
         return "";  // offline: try again next time
     std::string place;
     for (const char* k : {"city", "town", "village", "municipality", "county", "state"})
@@ -190,4 +190,4 @@ std::string photo_caption(const std::string& path, bool online) {
     return place.empty() ? date : date + " · " + place;
 }
 
-}  // namespace lgcast
+}  // namespace visualtv

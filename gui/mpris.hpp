@@ -2,7 +2,7 @@
 // Copyright 2026 Patrick Baumgartner
 #pragma once
 // MPRIS2 (org.mpris.MediaPlayer2) on the session bus: media keys of any keyboard,
-// the COSMIC sound applet and tools like playerctl can control LG Cast.
+// the COSMIC sound applet and tools like playerctl can control VisualTV.
 // Windows (mpris_win.cpp): the same class, driven by the keyboard's media keys instead.
 #include <QObject>
 #ifndef _WIN32
@@ -79,8 +79,8 @@ public:
     bool canQuit() const { return true; }
     bool canRaise() const { return true; }
     bool hasTrackList() const { return false; }
-    QString identity() const { return QStringLiteral("LG Cast"); }
-    QString desktopEntry() const { return QStringLiteral("lgcast-gui"); }
+    QString identity() const { return QStringLiteral("VisualTV"); }
+    QString desktopEntry() const { return QStringLiteral("visualtv-gui"); }
     QStringList uriSchemes() const { return {QStringLiteral("file")}; }
     QStringList mimeTypes() const;
 public slots:

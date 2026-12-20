@@ -7,7 +7,7 @@
 #include <utility>
 #include <vector>
 
-namespace lgcast {
+namespace visualtv {
 
 // Minimal JSON reader: enough for the web APIs used here (lrclib.net, MusicBrainz).
 struct Json {
@@ -106,4 +106,4 @@ struct JsonParser {
     }
 };
 
-}  // namespace lgcast
+}  // namespace visualtv

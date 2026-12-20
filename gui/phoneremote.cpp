@@ -21,8 +21,8 @@
 #include <QSettings>
 #include <QUrlQuery>
 
-using lgcast::AppRequest;
-using lgcast::AppResponse;
+using visualtv::AppRequest;
+using visualtv::AppResponse;
 
 namespace {
 // kPhonePage with the texts of the chosen language filled in (see phone_page.hpp). The language only changes at
@@ -39,7 +39,7 @@ const std::string& phonePage() {
         QString table = QString::fromUtf8(QJsonDocument(js).toJson(QJsonDocument::Compact));
         table.replace(QLatin1String("</"), QLatin1String("<\\/"));  // never end the <script> early
         p.replace(QLatin1String("/*L10N*/{}"), table);
-        p.replace(QLatin1String("{{lang}}"), QString::fromStdString(lgcast::i18n::current()).toHtmlEscaped());
+        p.replace(QLatin1String("{{lang}}"), QString::fromStdString(visualtv::i18n::current()).toHtmlEscaped());
         static const QRegularExpression ids(QStringLiteral(R"re(\{\{(html:)?([a-z0-9_.]+)\}\})re"));
         QString out;
         qsizetype last = 0;
@@ -69,7 +69,7 @@ PhoneRemote::PhoneRemote(Controller* ctrl, QObject* parent) : QObject(parent), c
     });
     connect(ctrl, &Controller::nowPlaying, this, [this](const QString& path, const QString& info, int kind, int mode, double) {
         QMutexLocker l(&mu_);
-        title_ = QString::fromStdString(lgcast::display_name(path.toStdString()));
+        title_ = QString::fromStdString(visualtv::display_name(path.toStdString()));
         info_ = info;
         kind_ = kind;
         mode_ = mode;
@@ -165,7 +165,7 @@ std::optional<AppResponse> PhoneRemote::handle(const AppRequest& rq) {
     }
     if (rq.path == "/manifest.json") {
         r.type = "application/manifest+json";
-        r.body = R"({"name":"LG Cast","short_name":"LG Cast","display":"standalone","background_color":"#120a1e","theme_color":"#120a1e","start_url":"/"})";
+        r.body = R"({"name":"VisualTV","short_name":"VisualTV","display":"standalone","background_color":"#120a1e","theme_color":"#120a1e","start_url":"/"})";
         return r;
     }
     if (rq.path.rfind("/api/", 0) != 0) return std::nullopt;
@@ -220,9 +220,9 @@ QByteArray PhoneRemote::stateJson() {
         QJsonArray pl;
         for (int i = 0; i < files_.size(); ++i) {
             const std::string f = files_[i].toStdString();
-            pl.append(QJsonObject{{"name", QString::fromStdString(lgcast::display_name(f))},
-                                  {"kind", int(lgcast::guess_kind(f))},
-                                  {"live", lgcast::is_live_source(f)}});
+            pl.append(QJsonObject{{"name", QString::fromStdString(visualtv::display_name(f))},
+                                  {"kind", int(visualtv::guess_kind(f))},
+                                  {"live", visualtv::is_live_source(f)}});
         }
         o["playlist"] = pl;
         o["current"] = current_;
@@ -237,7 +237,7 @@ QByteArray PhoneRemote::stateJson() {
     o["viz"] = QJsonObject{{"enabled", vc.enabled}, {"mode", vc.mode}, {"preset", vc.preset}, {"effects", fx}};
     QJsonArray radio;
     for (const QString& e : QSettings().value("radio/favorites").toStringList())
-        radio.append(QJsonObject{{"name", QString::fromStdString(lgcast::display_name(e.toStdString()))}, {"entry", e}});
+        radio.append(QJsonObject{{"name", QString::fromStdString(visualtv::display_name(e.toStdString()))}, {"entry", e}});
     o["radio"] = radio;
     return QJsonDocument(o).toJson(QJsonDocument::Compact);
 }
@@ -257,7 +257,7 @@ void PhoneRemote::command(const QByteArray& json) {
     else if (cmd == "volume") { int vol = qBound(0, v.toInt(), 100); ctl([c, vol] { c->setVolume(vol); }); }
     else if (cmd == "mute") ctl([c] { c->toggleMute(); });
     else if (cmd == "play") { int i = v.toInt(); ctl([c, i] { c->playIndex(i); }); }
-    else if (cmd == "radio") { QString e = v.toString(); if (lgcast::is_live_source(e.toStdString())) ctl([c, e] { c->setFiles({e}, true); }); }
+    else if (cmd == "radio") { QString e = v.toString(); if (visualtv::is_live_source(e.toStdString())) ctl([c, e] { c->setFiles({e}, true); }); }
     else if (cmd == "pcsound") ctl([c] { c->setFiles({QStringLiteral("pulse:default")}, true); });
     else if (cmd == "screen") gui([this] { emit screenRequested(); });
     else if (cmd == "ftv") {  // Fire TV: {"kind": key|text|search|app, "value": …}
