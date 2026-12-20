@@ -36,7 +36,8 @@ sudo apt install cmake g++ ffmpeg qt6-base-dev curl pulseaudio-utils fontconfig 
 ./install.sh --no-autostart   # ohne Autostart
 ```
 
-**Aus dem fertigen Paket** `VisualTV-<version>-linux-x64.zip` (kein Compiler nötig):
+**Aus dem fertigen Paket** `VisualTV-<version>-linux-x64.zip` von der
+[Download-Seite](https://github.com/BP-Kurii/VisualTV/releases) (kein Compiler nötig):
 
 ```bash
 sudo apt install ffmpeg libqt6widgets6 libqt6network6 libqt6dbus6 libpipewire-0.3-0 curl pulseaudio-utils fontconfig
@@ -52,11 +53,14 @@ Entfernen: `./install.sh --uninstall`.
 > **In Erprobung:** Die Windows-Version wird unter Linux gebaut und ist auf echtem Windows noch nicht durchgetestet.
 > Bildschirm spiegeln und Handy-Ton fehlen dort noch.
 
-Voraussetzung: Windows 10 (ab 1903) oder Windows 11, 64 Bit.
+Voraussetzung: Windows 10 (ab 1903) oder Windows 11, 64 Bit. Das Paket gibt es auf der
+[Download-Seite](https://github.com/BP-Kurii/VisualTV/releases).
 
 1. Rechtsklick auf `VisualTV-<version>-windows-x64.zip` › *Eigenschaften* › **Zulassen** anhaken, dann entpacken.
 2. Falls der Ordner `zertifikat` enthalten ist: `zertifikat\zertifikat-installieren.cmd` doppelklicken und bestätigen.
 3. **`installieren.cmd`** doppelklicken (keine Administratorrechte nötig).
+   Das öffentliche Paket ist nicht signiert: Meldet sich SmartScreen („Der Computer wurde durch Windows geschützt“),
+   auf *Weitere Informationen* › *Trotzdem ausführen* klicken.
 4. Beim ersten Start **FFmpeg einrichten** lassen und in der Windows-Firewall **Private Netzwerke** zulassen.
 
 Entfernen: Startmenü › *VisualTV deinstallieren*. Meldet Windows einen blockierten Start, hilft die

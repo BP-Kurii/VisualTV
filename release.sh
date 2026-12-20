@@ -38,6 +38,7 @@ for w in "${WHAT[@]}"; do
         tar --exclude='./build' --exclude='./build-*' --exclude='./dist' --exclude='./.git' --exclude='./.cache' \
             --exclude='*.user' --exclude='__pycache__' --exclude='*.o' --exclude='*.obj' --exclude='./assets' --exclude='./assets-test' \
             --exclude='sudo.txt' --exclude='*.key' --exclude='*.pfx' --exclude='*.p12' --exclude='*.token' --exclude='.env' \
+            --exclude='./CLAUDE.md' --exclude='./TODO.md' --exclude='./.claude' \
             -cf - . | tar -xf - -C "$stage/$name"
         # only the app's own icons/graphics go in (test media live in assets-test/, excluded above)
         mkdir -p "$stage/$name/assets"
